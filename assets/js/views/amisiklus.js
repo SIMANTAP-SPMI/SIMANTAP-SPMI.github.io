@@ -180,10 +180,9 @@ function dialogLingkup(s, gi, unit, ulang) {
   const sumberAda = SUMBER.filter(x => inds.some(i => (i.sumber || []).includes(x.id)));
   openDrawer(`<div class="card-h"><h3>Lingkup AMI · ${unit}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
     <div class="card"><div style="display:flex;gap:16px;margin-bottom:10px"><label class="small"><input type="radio" name="md" value="semua" ${b.lingkup && b.lingkup.mode === 'sebagian' ? '' : 'checked'}> Semua indikator aktif (${inds.length})</label><label class="small"><input type="radio" name="md" value="sebagian" ${b.lingkup && b.lingkup.mode === 'sebagian' ? 'checked' : ''}> Sebagian</label></div>
-    <div id="pil"><div class="small muted" style="margin-bottom:6px">Pilih menurut penyaring, lalu sesuaikan dengan centang manual.</div>
+    <div id="pil"><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" data-semua="1">${icon('check')} Centang semua</button><button class="btn danger" data-semua="0">${icon('close')} Kosongkan semua</button></div><div class="small muted" style="margin-bottom:6px">Atau pilih menurut penyaring, lalu sesuaikan dengan centang manual.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${sumberAda.map(x => `<button class="btn sm ghost" data-sb="${x.id}">+ ${x.id}</button>`).join('')}
-      ${['IKU', 'IKT', 'IK'].map(j => `<button class="btn sm ghost" data-jn="${j}">+ ${j}</button>`).join('')}<button class="btn sm ghost" data-akr="1">+ Berkorelasi akreditasi</button><button class="btn sm ghost" data-akr="0">+ Audit internal saja</button>
-      <button class="btn sm ghost" data-semua="1">Pilih semua</button><button class="btn sm ghost" data-semua="0">Kosongkan</button></div>
+      ${['IKU', 'IKT', 'IK'].map(j => `<button class="btn sm ghost" data-jn="${j}">+ ${j}</button>`).join('')}<button class="btn sm ghost" data-akr="1">+ Berkorelasi akreditasi</button><button class="btn sm ghost" data-akr="0">+ Audit internal saja</button></div>
     <div style="max-height:46vh;overflow:auto" class="tbl-wrap"><table class="tbl"><tbody>${inds.map(i => `<tr><td style="width:28px"><input type="checkbox" data-i="${i.id}"></td><td><b>${i.kode}</b> <span class="muted small">${i.jenis}</span><div class="small">${esc(i.teks)}</div><div style="margin-top:3px">${sumberTags(i)}</div></td></tr>`).join('')}</tbody></table></div></div>
     <div class="small" id="hit" style="margin:10px 0"></div><button class="btn pri" id="lS">${icon('check')} Simpan lingkup</button></div>`, d => {
     const cek = () => d.querySelectorAll('[data-i]'), md = () => d.querySelector('[name="md"]:checked').value;
@@ -195,7 +194,7 @@ function dialogLingkup(s, gi, unit, ulang) {
     d.querySelectorAll('[data-sb]').forEach(x => x.onclick = () => tandai(i => (i.sumber || []).includes(x.dataset.sb)));
     d.querySelectorAll('[data-jn]').forEach(x => x.onclick = () => tandai(i => i.jenis === x.dataset.jn));
     d.querySelectorAll('[data-akr]').forEach(x => x.onclick = () => tandai(i => isAkr(i) === (x.dataset.akr === '1')));
-    d.querySelectorAll('[data-semua]').forEach(x => x.onclick = () => { x.dataset.semua === '1' ? inds.forEach(i => pilih.add(i.id)) : pilih.clear(); segar(); });
+    d.querySelectorAll('[data-semua]').forEach(x => x.onclick = () => { x.dataset.semua === '1' ? inds.forEach(i => pilih.add(i.id)) : pilih.clear(); const sb = d.querySelector('[name="md"][value="sebagian"]'); if (sb) sb.checked = true; segar(); });
     d.querySelector('#lS').onclick = async () => {
       if (md() === 'sebagian' && !pilih.size) return toast('Pilih minimal satu indikator, atau pilih Semua');
       b.lingkup = md() === 'semua' ? { mode: 'semua', ids: [] } : { mode: 'sebagian', ids: Array.from(pilih) };
