@@ -174,7 +174,7 @@ function dialogAuditee(s, gi, ulang) {
     d.querySelector('#aNol').onclick = () => kotak().forEach(c => { c.checked = false; });
     d.querySelector('#aS').onclick = async () => {
       const pilih = kotak().filter(c => c.checked).map(c => c.dataset.u), lama = new Map(s.gelombang.flatMap(x => x.baris.map(b => [b.auditee, b])));
-      const keluar = g.baris.map(b => b.auditee).filter(u => !pilih.includes(u) && !s.gelombang.some(x => x !== g && x.baris.some(b => b.auditee === u)) && S.indikator.some(i => i.unit === u && (i.ed || i.ami)));
+      const keluar = g.baris.map(b => b.auditee).filter(u => !pilih.includes(u) && !s.gelombang.some(x => x !== g && x.baris.some(b => b.auditee === u)) && sudahMulai(u, s.tahun));
       if (keluar.length && !(await izinHapus('keluar-siklus', keluar.join(','), s.tahun, 'Mengeluarkan ' + keluar.join(', ') + ' dari ' + g.nama))) { closeDrawer(); return ulang(); }
       s.gelombang.forEach(x => { x.baris = x.baris.filter(b => !pilih.includes(b.auditee)); });
       g.baris = pilih.map(u => lama.get(u) || { auditee: u, lingkup: { mode: 'semua', ids: [] } });
@@ -219,13 +219,16 @@ function dialogHapus(s, gi, ulang) {
     <button class="btn pri" id="hS" style="margin-top:12px">${icon('check')} Hapus gelombang</button></div>`, d => {
     d.querySelector('#hS').onclick = async () => {
       const t = d.querySelector('#hT'), tujuan = t && t.value ? s.gelombang.find(x => x.id === t.value) : null;
-      if (g.baris.length && !tujuan && !(await izinHapus('hapus-gelombang', g.id, s.tahun, 'Menghapus ' + g.nama + ' beserta auditee: ' + g.baris.map(b => b.auditee).join(', ')))) { closeDrawer(); return ulang(); }
+      if (!tujuan && g.baris.some(b => sudahMulai(b.auditee, s.tahun)) && !(await izinHapus('hapus-gelombang', g.id, s.tahun, 'Menghapus ' + g.nama + ' beserta auditee: ' + g.baris.map(b => b.auditee).join(', ')))) { closeDrawer(); return ulang(); }
       if (tujuan) g.baris.forEach(b => tujuan.baris.push(b));
       s.gelombang = s.gelombang.filter(x => x !== g);
       if (await simpan(s)) { closeDrawer(); toast(`${g.nama} dihapus` + (tujuan ? `; auditee dipindah ke ${tujuan.nama}` : '')); ulang(); }
     };
   });
 }
+
+/** AMI auditee sudah dimulai: ada isian evaluasi diri atau hasil audit, atau jadwal AMI-nya sudah tiba atau Selesai. Yang sudah dimulai tercatat dan penghapusannya perlu persetujuan. */
+const sudahMulai = (u, y) => S.indikator.some(i => i.unit === u && (i.ed || i.ami)) || S.ami.some(a => a.auditee === u && String(a.id).startsWith('AMI-' + String(y).slice(2)) && (a.status === 'Selesai' || a.tgl <= today()));
 
 /** Hapus isian evaluasi diri dan hasil audit satu auditee (mis. data contoh). Arsip dibuat dulu; alasan wajib; tercatat di log. */
 function dialogKosongkan(unit, y, ulang) {
@@ -240,7 +243,7 @@ function dialogKosongkan(unit, y, ulang) {
       const alasan = d.querySelector('#kAl').value.trim(), dED = d.querySelector('#kED').checked, dAM = d.querySelector('#kAM').checked;
       if (alasan.length < 5) return toast('Alasan wajib diisi');
       if (!dED && !dAM) return toast('Pilih yang akan dihapus');
-      if (gelombangUnit(unit, y) && !(await izinHapus('hapus-isian', unit, y, alasan))) { closeDrawer(); return ulang(); }
+      if (sudahMulai(unit, y) && !(await izinHapus('hapus-isian', unit, y, alasan))) { closeDrawer(); return ulang(); }
       try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum hapus isian ' + unit, id: `A${y}-hapus-${unit}-${Date.now().toString(36)}` }); }
       catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap hapus tanpa arsip?')) return; }
       for (const i of inds) { let ubah = false; if (dED && i.ed) { delete i.ed; ubah = true; } if (dAM && i.ami) { delete i.ami; ubah = true; } if (ubah) await save('indikator', i); }
@@ -262,7 +265,7 @@ function dialogReset(y, ulang) {
     d.querySelector('#rS').onclick = async () => {
       const al = d.querySelector('#rAl').value.trim(), c = (id) => d.querySelector('#' + id).checked;
       if (al.length < 5) return toast('Alasan wajib diisi');
-      if ((jadwal.length || siklusTahun(y)) && !(await izinHapus('reset-ami', 'semua auditee', y, al))) { closeDrawer(); return ulang(); }
+      if (UNITS.some(u => sudahMulai(u.id, y)) && !(await izinHapus('reset-ami', 'semua auditee', y, al))) { closeDrawer(); return ulang(); }
       try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum reset kegiatan AMI', id: `A${y}-reset-${Date.now().toString(36)}` }); }
       catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap reset tanpa arsip?')) return; }
       for (const i of S.indikator) { let u = false; if (c('rED') && i.ed) { delete i.ed; u = true; } if (c('rAM') && i.ami) { delete i.ami; u = true; } if (u) await save('indikator', i); }
