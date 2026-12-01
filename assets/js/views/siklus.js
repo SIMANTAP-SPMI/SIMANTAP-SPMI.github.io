@@ -12,68 +12,15 @@ import { temuanTahun, tahunBar, bindTahun, tahunAktif, berjalan, temuanTabel, dr
 const TEMUAN = { 'Terlampaui': '#0ea5e9', 'Sesuai': '#10b981', 'Observasi': '#f5a524', 'KTS Minor': '#fb923c', 'KTS Mayor': '#f0616d' };
 const audName = id => (AUDITORS.find(a => a.id === id) || {}).nama || id;
 
-/* ---------------- AMI (tampilan operasional tahun berjalan) ---------------- */
-function amiLive(el, ulang) {
-  const inds = active().filter(i => i.ami);
-  const cnt = Object.fromEntries(Object.keys(TEMUAN).map(t => [t, inds.filter(i => i.ami.temuan === t).length]));
-  const me = AUDITORS.find(a => a.id === ctx.auditor);
-  const myAudits = ctx.role === 'auditor' ? S.ami.filter(a => a.auditor.includes(ctx.auditor)) : [];
-  el.innerHTML = `
-  <div class="grid g4">${Object.entries(cnt).map(([t, n]) => `<div class="card kpi tilt" style="--c:${TEMUAN[t]}"><div class="lbl"><span class="dot" style="--c:${TEMUAN[t]}"></span>${t}</div><div class="val" data-n="${n}">0</div><div class="meta">temuan AMI ${S.settings.tahun}</div></div>`).join('').replace(/^/, '')}</div>
-  <div class="grid g2" style="margin-top:18px">
-    <div class="card tilt"><div class="card-h"><span class="ico-badge" style="--c:#f0616d">${icon('audit')}</span><div><h3>Komposisi temuan</h3><div class="sub">Seluruh indikator yang diaudit</div></div></div><div class="chart" id="pie"></div></div>
-    <div class="card tilt"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('dash')}</span><div><h3>Temuan per auditee</h3><div class="sub">Siklus AMI berjalan</div></div></div><div class="chart" id="bar"></div></div>
-  </div>
-  <div class="card" style="margin-top:18px">
-    <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI</h3><div class="sub">Auditor tidak ditugaskan ke unit asalnya</div></div><div class="sp"></div>${spmLevel() ? `<span class="muted small">Jadwal dibuat dari tab Siklus dan timeline (Atur lingkup)</span>` : ''}</div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Auditee</th><th>Auditor</th><th>Tanggal</th><th>Status</th><th></th></tr></thead><tbody>
-    ${S.ami.map(a => `<tr><td><b>${a.id}</b></td><td><b>${a.auditee}</b><div class="muted small">${esc(UNIT[a.auditee].nama)}</div></td><td>${a.auditor.map(audName).join(', ')}</td><td>${a.tgl}</td><td><span class="st ${a.status === 'Selesai' ? 'ok' : 'near'}">${a.status}</span></td>
-      <td>${spmLevel() ? `${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button> <button class="btn sm ghost danger" data-hapusami="${a.id}">${icon('trash')} Hapus</button>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>
-  </div>
-  ${ctx.role === 'auditor' ? `<div class="card" style="margin-top:18px"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('user')}</span><div><h3>Penugasan ${esc(me.nama)}</h3><div class="sub">Unit asal: ${me.home} (tidak dapat diaudit oleh Anda)</div></div></div>
-    ${myAudits.length ? myAudits.map(a => `<h4 style="margin:10px 0 6px">${a.auditee} · ${a.tgl}</h4><div class="tbl-wrap"><table class="tbl"><tbody>${active().filter(i => i.unit === a.auditee && dalamLingkup(i)).map(i => `<tr class="click" data-id="${i.id}"><td>${esc(i.teks)}</td><td class="num">${targetTxt(i)}</td><td class="num">${fmtV(i, indStat(i).v)}</td><td>${i.ami ? `<span class="st" style="background:${TEMUAN[i.ami.temuan]}22">${i.ami.temuan}</span>` : '<span class="st na">belum</span>'}</td></tr>`).join('')}</tbody></table></div>`).join('') : '<div class="muted">Tidak ada penugasan.</div>'}</div>` : ''}`;
-  el.querySelectorAll('.kpi .val').forEach(v => countUp(v, +v.dataset.n));
-  el.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => detail(tr.dataset.id, () => ulang()));
-  el.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { const a = S.ami.find(x => x.id === b.dataset.done); a.status = 'Selesai'; await save('ami', a, `AMI ${a.id} selesai`); toast('Jadwal AMI ditandai selesai'); await cekAmiSelesai(a); ulang(); });
-  el.querySelectorAll('[data-hapusami]').forEach(b => b.onclick = async () => {
-    const a = S.ami.find(x => x.id === b.dataset.hapusami); if (!a) return;
-    const mulai = a.status === 'Selesai' || a.tgl <= hariIni();
-    const alasan = (prompt(`Hapus jadwal ${a.id} (${a.auditee}, ${a.tgl})? Tulis alasan:`) || '').trim(); if (!alasan) return;
-    if (alasan.length < 5) return toast('Alasan wajib diisi (min. 5 huruf)');
-    if (mulai && !(await izinHapus('hapus-jadwal', a.id, 2000 + (+String(a.id).slice(4, 6)), alasan))) return ulang();
-    await remove('ami', a.id, `Jadwal ${a.id} (${a.auditee}) dihapus. Alasan: ${alasan}`); toast('Jadwal dihapus'); ulang();
-  });
-  el.querySelectorAll('[data-ubah]').forEach(b => b.onclick = () => ubahJadwalLive(S.ami.find(x => x.id === b.dataset.ubah), ulang, (a, aksi) => save('ami', a, aksi)));
-  const add = el.querySelector('#addAmi');
-  if (add) add.onclick = () => openDrawer(`<div class="card-h"><h3>Jadwal AMI baru</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
-    <div class="card"><div class="grid g2" style="gap:12px"><div class="field"><label>Auditee</label><select class="inp" id="aU">${UNITS.map(u => `<option>${u.id}</option>`).join('')}</select></div><div class="field"><label>Tanggal</label><input class="inp" type="date" id="aT" value="${S.settings.tahun + 1}-02-10"></div>
-    <div class="field span2"><label>Auditor (unit asal berbeda)</label><div id="aA" style="display:flex;gap:10px;flex-wrap:wrap">${AUDITORS.filter(a => a.aktif !== false).map(a => `<label class="small"><input type="checkbox" value="${a.id}" data-home="${a.home}"> ${a.nama} (${a.home})</label>`).join('')}</div></div></div>
-    <button class="btn pri" id="aS" style="margin-top:12px">${icon('check')} Simpan</button></div>`, d => {
-    d.querySelector('#aS').onclick = async () => {
-      const u = d.querySelector('#aU').value; const sel = Array.from(d.querySelectorAll('#aA input:checked'));
-      if (!sel.length) return toast('Pilih minimal satu auditor');
-      if (sel.some(c => c.dataset.home === u)) return toast('Auditor tidak boleh mengaudit unit asalnya');
-      await save('ami', { id: 'AMI-' + String(S.settings.tahun).slice(2) + '-' + String(S.ami.length + 1).padStart(2, '0'), auditee: u, auditor: sel.map(c => c.value), tgl: d.querySelector('#aT').value, status: 'Terjadwal' }, 'Menjadwalkan AMI ' + u);
-      closeDrawer(); toast('Jadwal AMI tersimpan'); ulang();
-    };
-  });
-  chart(el.querySelector('#pie'), { tooltip: { formatter: '{b}: {c} ({d}%)' }, series: [{ type: 'pie', roseType: 'radius', radius: ['22%', '80%'], itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 3 }, label: { fontSize: 11, fontWeight: 700 }, data: Object.entries(cnt).filter(([, n]) => n).map(([t, n]) => ({ name: t, value: n, itemStyle: { color: TEMUAN[t] } })) }] });
-  const aud = [...new Set(inds.map(i => i.unit))];
-  chart(el.querySelector('#bar'), {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } }, legend: { bottom: 0, icon: 'circle', itemWidth: 8, textStyle: { fontSize: 11 } }, grid: { left: 8, right: 10, top: 10, bottom: 30, containLabel: true },
-    xAxis: { type: 'category', data: aud, ...AX }, yAxis: { type: 'value', ...AX },
-    series: Object.keys(TEMUAN).map(t => ({ name: t, type: 'bar', stack: 'a', barWidth: 26, data: aud.map(u => inds.filter(i => i.unit === u && i.ami.temuan === t).length), itemStyle: { color: TEMUAN[t] } }))
-  });
-}
-
 /* Menu AMI per tahun: tahun berjalan memakai tampilan indikator (data operasional), tahun arsip memakai data siklus; tab Temuan sama untuk semua tahun. */
 let amiTab = 'siklus';
+
 export function amiView(el) {
   const y = tahunAktif(), live = y === berjalan(), ulang = () => amiView(el), A = amiTahun(y);
+  if (amiTab !== 'temuan') amiTab = 'siklus';
   el.innerHTML = `${tahunBar()}
   <div class="card" style="padding:10px 14px;margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    ${[['siklus', 'Siklus dan timeline', 'calendar'], ['ringkas', 'Ringkasan dan jadwal', 'pulse'], ['temuan', 'Temuan dan tanggapan', 'audit']].map(([k, t, ic]) => `<button class="btn ${amiTab === k ? 'pri' : 'ghost'}" data-tab="${k}">${icon(ic)} ${t}</button>`).join('')}
+    ${[['siklus', 'Siklus dan timeline', 'calendar'], ['temuan', 'Temuan dan tanggapan', 'audit']].map(([k, t, ic]) => `<button class="btn ${amiTab === k ? 'pri' : 'ghost'}" data-tab="${k}">${icon(ic)} ${t}</button>`).join('')}
     <span style="flex:1"></span>${A && A.ba ? `<button class="btn sm" id="ba">${icon('download')} Berita Acara AMI ${y}</button>` : ''}</div>
   ${A && A.ilustratif ? '<div class="card" style="margin-bottom:14px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4)"><div class="small"><b>Data contoh (ilustratif).</b> Siklus arsip 2022 sampai 2025 disusun sebagai contoh alur, bukan rekam jejak resmi.</div></div>' : ''}
   <div id="ami-isi"></div>`;
@@ -81,7 +28,8 @@ export function amiView(el) {
   el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { amiTab = b.dataset.tab; ulang(); });
   const ba = el.querySelector('#ba'); if (ba) ba.onclick = () => beritaAcara(y);
   const isi = el.querySelector('#ami-isi');
-  if (amiTab === 'siklus') siklusTab(isi, ulang);
+  if (amiTab === 'siklus' && !live && A) amiArsip(isi, y, A, ulang);
+  else if (amiTab === 'siklus') siklusTab(isi, ulang);
   else if (amiTab === 'temuan') temuanTabel(isi, y, ulang);
   else if (live) amiLive(isi, ulang);
   else if (A) amiArsip(isi, y, A, ulang);

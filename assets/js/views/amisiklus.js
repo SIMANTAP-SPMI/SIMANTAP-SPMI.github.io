@@ -3,11 +3,13 @@
    Data: dokumen "siklus-<tahun>" di koleksi settings (aturan Firestore settings: baca anggota, tulis SPM), sehingga tidak perlu koleksi baru.
    Bentuk dokumen: { id, tahun, gelombang: [{ id, nama, mulai, tahap: [{ k, nama, pj, mulai, hari, kunci }], baris: [{ auditee, lingkup: { mode: 'semua'|'sebagian', ids: [] } }] }] }.
    Tanpa dokumen siklus, semua indikator aktif ikut AMI (perilaku lama). */
-import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, remove, addLog } from '../app.js';
-import { buatPotret } from './arsip.js';
+import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, remove, addLog, eAuditee } from '../app.js';
+import { buatPotret, cekAmiSelesai, ubahJadwalLive } from './arsip.js';
+import { chart, AX, countUp } from '../charts.js';
 import { izinHapus, panelPersetujuan } from './persetujuan.js';
 import { DB } from '../db.js';
 import { UNITS, UNIT, SUMBER, AUDITORS } from '../seed.js';
+const TEMUAN_W = { 'Terlampaui': '#0ea5e9', 'Sesuai': '#10b981', 'Observasi': '#f5a524', 'KTS Minor': '#fb923c', 'KTS Mayor': '#f0616d' };
 import { active, isAkr, sumberTags } from './common.js';
 import { tgl, today, tg, temuanTahun, berjalan, tahunAktif } from './siklus-core.js';
 
@@ -132,7 +134,7 @@ export function siklusTab(el, ulang) {
     const b = el.querySelector('#buat'); if (b) b.onclick = async () => { if (await simpan(buatDariJadwal(y))) { toast('Siklus disusun dari jadwal AMI; atur tanggal dan lingkup sesuai kebutuhan'); ulang(); } };
     return;
   }
-  el.innerHTML = `<div id="pst"></div><div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
+  el.innerHTML = `<div id="pst"></div><div id="dash"></div><div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
   ${s.gelombang.map((g, gi) => {
     const dobel = g.baris.length;
     return `<div class="card" style="margin-bottom:16px">
@@ -156,6 +158,7 @@ export function siklusTab(el, ulang) {
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => dialogHapus(s, +b.dataset.del, ulang));
   el.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => dialogAuditee(s, +b.dataset.aud, ulang));
   panelPersetujuan(el.querySelector('#pst'), ulang);
+  if (y === berjalan()) dashboardAMI(el.querySelector('#dash'), s, y, ulang);
   const rs2 = el.querySelector('#rstAmi'); if (rs2) rs2.onclick = () => dialogReset(y, ulang);
   el.querySelectorAll('[data-kos]').forEach(b => b.onclick = () => dialogKosongkan(b.dataset.kos, y, ulang));
   el.querySelectorAll('[data-ling]').forEach(b => { const [gi, u] = b.dataset.ling.split('|'); b.onclick = () => dialogLingkup(s, +gi, u, ulang); });
@@ -300,4 +303,62 @@ function dialogReset(y, ulang) {
       closeDrawer(); toast('Kegiatan AMI ' + y + ' direset'); ulang();
     };
   });
+}
+
+/* ---------- dasbor AMI: SPM (dan Wakil Direktur I, Pimpinan) melihat seluruh siklus; Auditee dan Auditor melihat bagiannya ---------- */
+const kpiK = (judul, nilai, warna, ket = '') => `<div class="card kpi" style="--c:${warna}"><div class="lbl"><span class="dot" style="--c:${warna}"></span>${judul}</div><div class="val" style="font-size:26px">${nilai}</div>${ket ? `<div class="muted small">${ket}</div>` : ''}</div>`;
+const tahapNow = (g) => { if (!g) return null; const h = today(), t = g.tahap.find(x => h >= x.mulai && h <= selesai(x)); return t ? { t, ket: 'sedang berjalan' } : (g.tahap.find(x => x.mulai > h) ? { t: g.tahap.find(x => x.mulai > h), ket: 'berikutnya' } : { t: g.tahap[g.tahap.length - 1], ket: 'sudah lewat' }); };
+const namaAud = (ids) => (ids || []).map(id => (AUDITORS.find(a => a.id === id) || {}).nama || id).join(', ') || '–';
+
+let fJ = 'semua', qJ = '';
+function dashboardAMI(box, s, y, ulang) {
+  if (!box) return;
+  const auditor = ctx.role === 'auditor', pelaksana = eAuditee(ctx.role), lihatSemua = !auditor && !pelaksana;
+  const p = 'AMI-' + String(y).slice(2);
+  let jadwal = S.ami.filter(a => String(a.id).startsWith(p));
+  const baris = s ? s.gelombang.flatMap(g => g.baris.map(b => ({ g, b }))) : [];
+  let mine = baris;
+  if (pelaksana) { mine = baris.filter(x => x.b.auditee === ctx.unit); jadwal = jadwal.filter(a => a.auditee === ctx.unit); }
+  if (auditor) { mine = baris.filter(x => (x.b.auditor || []).includes(ctx.auditor)); jadwal = jadwal.filter(a => (a.auditor || []).includes(ctx.auditor)); }
+  const K = mine.map(x => Object.assign({ u: x.b.auditee, g: x.g, b: x.b }, kemajuan(x.g, x.b, y)));
+  const sum = (f) => K.reduce((a, k) => a + f(k), 0), nL = sum(k => k.n), nED = sum(k => k.ed), nAu = sum(k => k.aud), nTm = sum(k => k.tm), nCl = sum(k => k.cl);
+  const telat = K.filter(k => k.tED || k.tLap || k.tTK).length, selesaiJ = jadwal.filter(a => a.status === 'Selesai').length;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  const inds = active().filter(i => i.ami && (lihatSemua || K.some(k => k.u === i.unit)));
+  let kartu;
+  if (pelaksana) { const k = K[0], tn = k ? tahapNow(k.g) : null; kartu = !k ? '' :
+    kpiK('Tahap sekarang', tn ? esc(tn.t.nama) : '–', '#6366f1', tn ? tn.ket : '') + kpiK('Evaluasi diri', `${k.ed}/${k.n}`, k.ed >= k.n ? '#10b981' : '#f5a524', 'indikator dalam lingkup') + kpiK('Sudah diaudit', `${k.aud}/${k.n}`, '#8b5cf6', 'oleh ' + esc(namaAud(k.b.auditor))) + kpiK('Tindakan koreksi', `${k.cl}/${k.tm}`, '#0ea5e9', k.tm ? 'selesai dari temuan' : 'belum ada temuan'); }
+  else if (auditor) kartu = kpiK('Auditee ditugaskan', K.length, '#6366f1', K.map(k => k.u).join(', ') || 'belum ada penugasan') + kpiK('Indikator diaudit', `${nAu}/${nL}`, '#8b5cf6', pct(nAu, nL) + ' dari lingkup') + kpiK('Tindakan koreksi selesai', `${nCl}/${nTm}`, '#0ea5e9') + kpiK('Jadwal terdekat', jadwal.filter(a => a.status !== 'Selesai').map(a => a.tgl).sort()[0] ? tgl(jadwal.filter(a => a.status !== 'Selesai').map(a => a.tgl).sort()[0]) : '–', '#f5a524');
+  else kartu = kpiK('Auditee dalam siklus', K.length, '#6366f1', `${selesaiJ} dari ${jadwal.length} jadwal selesai`) + kpiK('Evaluasi diri terisi', pct(nED, nL), '#0ea5e9', `${nED} dari ${nL} indikator`) + kpiK('Sudah diaudit', pct(nAu, nL), '#8b5cf6', `${nAu} dari ${nL} indikator`) + kpiK('Tindakan koreksi selesai', pct(nCl, nTm), '#10b981', `${nCl} dari ${nTm} temuan`) + kpiK('Auditee terlambat', telat, telat ? '#f0616d' : '#10b981', telat ? 'perlu ditindaklanjuti' : 'sesuai jadwal');
+  const spm = spmLevel();
+  const semuaJ = jadwal, h0 = today();
+  const cocok = (a) => fJ === 'semua' || (fJ === 'selesai' ? a.status === 'Selesai' : fJ === 'terlambat' ? a.status !== 'Selesai' && a.tgl < h0 : a.status !== 'Selesai' && a.tgl >= h0);
+  jadwal = semuaJ.filter(a => cocok(a) && (!qJ || (a.auditee + ' ' + namaAud(a.auditor)).toLowerCase().includes(qJ.toLowerCase())));
+  const cnt = (f) => semuaJ.filter(a => f === 'semua' || (f === 'selesai' ? a.status === 'Selesai' : f === 'terlambat' ? a.status !== 'Selesai' && a.tgl < h0 : a.status !== 'Selesai' && a.tgl >= h0)).length;
+  const chips = [['semua', 'Semua'], ['akan', 'Akan datang'], ['terlambat', 'Terlambat'], ['selesai', 'Selesai']].map(([k, n]) => `<button class="btn sm ${fJ === k ? '' : 'ghost'}" data-fj="${k}">${n} (${cnt(k)})</button>`).join(' ');
+  box.innerHTML = `<div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${kartu}</div>
+  ${K.length && !pelaksana ? `<div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('pulse')}</span><div><h3>${auditor ? 'Kemajuan audit saya' : 'Kemajuan per auditee'}</h3><div class="sub">Evaluasi diri, audit, dan tindakan koreksi terhadap lingkup AMI</div></div></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Auditee</th><th>Auditor</th><th>Evaluasi diri</th><th>Audit</th><th>Tindakan koreksi</th></tr></thead><tbody>${K.map(k => `<tr><td><b>${esc(k.u)}</b><div class="muted small">${esc((UNIT[k.u] || {}).nama || '')}</div></td><td class="small">${esc(namaAud(k.b.auditor))}</td><td style="min-width:110px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:110px">${bar(k.aud, k.n, '#8b5cf6')}</td><td style="min-width:110px">${k.tm ? bar(k.cl, k.tm, '#10b981') : '<span class="muted small">belum ada temuan</span>'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${lihatSemua && inds.length ? `<div class="grid g2" style="margin-bottom:14px"><div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f0616d">${icon('audit')}</span><div><h3>Komposisi hasil audit</h3></div></div><div class="chart" id="dPie"></div></div><div class="card"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('dash')}</span><div><h3>Hasil audit per auditee</h3></div></div><div class="chart" id="dBar"></div></div></div>` : ''}
+  <div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI ${y}</h3><div class="sub">${spm ? 'Dibuat otomatis dari penugasan di Atur lingkup. Tanggal dapat diubah per jadwal.' : 'Jadwal dan auditor yang bertugas'}</div></div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${chips}<input id="qJ" class="inp" placeholder="Cari auditee atau auditor" value="${esc(qJ)}" style="max-width:220px;margin-left:auto"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Auditee</th><th>Auditor</th><th>Tanggal</th><th>Status</th>${spm ? '<th></th>' : ''}</tr></thead><tbody>${jadwal.map(a => `<tr><td><b>${esc(a.id)}</b></td><td><b>${esc(a.auditee)}</b><div class="muted small">${esc((UNIT[a.auditee] || {}).nama || '')}</div></td><td>${esc(namaAud(a.auditor))}</td><td>${tgl(a.tgl)}</td><td><span class="st ${a.status === 'Selesai' ? 'ok' : 'near'}">${esc(a.status)}</span></td>
+      ${spm ? `<td style="white-space:nowrap">${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button> <button class="btn sm ghost danger" data-hapusami="${a.id}">${icon('trash')} Hapus</button></td>` : ''}</tr>`).join('') || `<tr><td class="empty" colspan="6">${s ? 'Belum ada jadwal. Pilih auditor di Atur lingkup pada tabel di bawah.' : 'Siklus belum ditetapkan.'}</td></tr>`}</tbody></table></div></div>`;
+  box.querySelectorAll('[data-fj]').forEach(b => b.onclick = () => { fJ = b.dataset.fj; dashboardAMI(box, s, y, ulang); });
+  const qi = box.querySelector('#qJ'); if (qi) qi.oninput = () => { qJ = qi.value; const pos = qi.selectionStart; dashboardAMI(box, s, y, ulang); const n = box.querySelector('#qJ'); n.focus(); n.setSelectionRange(pos, pos); };
+  box.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { const a = S.ami.find(x => x.id === b.dataset.done); a.status = 'Selesai'; await save('ami', a, `AMI ${a.id} selesai`); toast('Jadwal AMI ditandai selesai'); await cekAmiSelesai(a); ulang(); });
+  box.querySelectorAll('[data-ubah]').forEach(b => b.onclick = () => ubahJadwalLive(S.ami.find(x => x.id === b.dataset.ubah), ulang, (a, aksi) => save('ami', a, aksi)));
+  box.querySelectorAll('[data-hapusami]').forEach(b => b.onclick = async () => {
+    const a = S.ami.find(x => x.id === b.dataset.hapusami); if (!a) return;
+    const alasan = (prompt(`Hapus jadwal ${a.id} (${a.auditee}, ${a.tgl})? Tulis alasan:`) || '').trim(); if (!alasan) return;
+    if (alasan.length < 5) return toast('Alasan wajib diisi (min. 5 huruf)');
+    if ((a.status === 'Selesai' || a.tgl <= today()) && !(await izinHapus('hapus-jadwal', a.id, y, alasan))) return ulang();
+    await remove('ami', a.id, `Jadwal ${a.id} (${a.auditee}) dihapus. Alasan: ${alasan}`); toast('Jadwal dihapus'); ulang();
+  });
+  const pie = box.querySelector('#dPie');
+  if (pie) {
+    chart(pie, { tooltip: { formatter: '{b}: {c} ({d}%)' }, series: [{ type: 'pie', roseType: 'radius', radius: ['22%', '80%'], itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 }, label: { fontSize: 11 }, data: Object.keys(TEMUAN_W).map(t => ({ name: t, value: inds.filter(i => i.ami.temuan === t).length, itemStyle: { color: TEMUAN_W[t] } })).filter(d => d.value) }] });
+    const aud = [...new Set(inds.map(i => i.unit))];
+    chart(box.querySelector('#dBar'), { tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } }, legend: { bottom: 0, icon: 'circle', itemWidth: 8, textStyle: { fontSize: 11 } }, grid: { left: 8, right: 10, top: 10, bottom: 30, containLabel: true }, xAxis: { type: 'category', data: aud, ...AX }, yAxis: { type: 'value', ...AX },
+      series: Object.keys(TEMUAN_W).map(t => ({ name: t, type: 'bar', stack: 'a', barWidth: 26, data: aud.map(u => inds.filter(i => i.unit === u && i.ami.temuan === t).length), itemStyle: { color: TEMUAN_W[t] } })) });
+  }
 }
