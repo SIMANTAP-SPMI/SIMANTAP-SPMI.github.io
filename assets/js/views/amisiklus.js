@@ -155,17 +155,22 @@ function dialogTanggal(s, gi, ulang) {
 }
 
 function dialogAuditee(s, gi, ulang) {
-  const g = s.gelombang[gi], pakai = new Set(s.gelombang.flatMap(x => x.baris.map(b => b.auditee)));
+  const g = s.gelombang[gi], dimana = (u) => s.gelombang.findIndex(x => x.baris.some(b => b.auditee === u));
   openDrawer(`<div class="card-h"><h3>Auditee · ${esc(g.nama)}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
-    <div class="card"><div class="small muted" style="margin-bottom:8px">Satu auditee diaudit satu kali per siklus; pilih unit yang belum masuk gelombang mana pun.</div>
-    <div style="margin-bottom:12px">${g.baris.map(b => `<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(148,163,184,.2)"><b style="width:46px">${b.auditee}</b><span class="muted small" style="flex:1">${esc((UNIT[b.auditee] || {}).nama || '')}</span>
-      ${s.gelombang.length > 1 ? `<select class="inp" data-pindah="${b.auditee}" style="max-width:170px"><option value="">Pindahkan ke…</option>${s.gelombang.filter((x, n) => n !== gi).map(x => `<option value="${x.id}">${esc(x.nama)}</option>`).join('')}</select>` : ''}
-      <a href="#" class="btn sm ghost" data-hapus="${b.auditee}" title="Keluarkan dari siklus">${icon('close')}</a></div>`).join('') || '<span class="muted small">Belum ada.</span>'}</div>
-    <div style="display:flex;gap:8px"><select class="inp" id="aU">${UNITS.filter(u => !pakai.has(u.id)).map(u => `<option value="${u.id}">${u.id} · ${esc(u.nama)}</option>`).join('')}</select><button class="btn pri" id="aT">${icon('plus')} Tambah</button></div></div>`, d => {
-    d.querySelectorAll('[data-pindah]').forEach(sel => sel.onchange = async () => { if (!sel.value) return; const tujuan = s.gelombang.find(x => x.id === sel.value), b = g.baris.find(x => x.auditee === sel.dataset.pindah);
-      g.baris = g.baris.filter(x => x !== b); tujuan.baris.push(b); if (await simpan(s)) { closeDrawer(); toast(`${b.auditee} dipindah ke ${tujuan.nama}`); ulang(); } });
-    d.querySelectorAll('[data-hapus]').forEach(a => a.onclick = async e => { e.preventDefault(); g.baris = g.baris.filter(b => b.auditee !== a.dataset.hapus); if (await simpan(s)) { closeDrawer(); ulang(); } });
-    d.querySelector('#aT').onclick = async () => { const u = d.querySelector('#aU').value; if (!u) return toast('Semua unit sudah masuk siklus'); g.baris.push({ auditee: u, lingkup: { mode: 'semua', ids: [] } }); if (await simpan(s)) { closeDrawer(); toast(u + ' masuk siklus'); ulang(); } };
+    <div class="card"><div class="small muted" style="margin-bottom:8px">Centang auditee untuk gelombang ini, lalu tekan Simpan. Satu auditee hanya di satu gelombang; mencentang unit dari gelombang lain memindahkannya ke sini.</div>
+    <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm" id="aSemua">Centang semua</button><button class="btn sm ghost" id="aNol">Kosongkan</button></div>
+    <div style="max-height:52vh;overflow:auto">${UNITS.map(u => { const di = dimana(u.id), lain = di >= 0 && di !== gi;
+      return `<label style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(148,163,184,.2);cursor:pointer"><input type="checkbox" data-u="${u.id}" ${di === gi ? 'checked' : ''}><b style="width:46px">${u.id}</b><span class="muted small" style="flex:1">${esc(u.nama)}</span>${lain ? `<span class="tag" style="--c:#94a3b8">sekarang di ${esc(s.gelombang[di].nama)}</span>` : ''}</label>`; }).join('')}</div>
+    <button class="btn pri" id="aS" style="margin-top:12px">${icon('check')} Simpan</button></div>`, d => {
+    const kotak = () => Array.from(d.querySelectorAll('[data-u]'));
+    d.querySelector('#aSemua').onclick = () => kotak().forEach(c => { c.checked = true; });
+    d.querySelector('#aNol').onclick = () => kotak().forEach(c => { c.checked = false; });
+    d.querySelector('#aS').onclick = async () => {
+      const pilih = kotak().filter(c => c.checked).map(c => c.dataset.u), lama = new Map(s.gelombang.flatMap(x => x.baris.map(b => [b.auditee, b])));
+      s.gelombang.forEach(x => { x.baris = x.baris.filter(b => !pilih.includes(b.auditee)); });
+      g.baris = pilih.map(u => lama.get(u) || { auditee: u, lingkup: { mode: 'semua', ids: [] } });
+      if (await simpan(s)) { closeDrawer(); toast(`${pilih.length} auditee tersimpan di ${g.nama}`); ulang(); }
+    };
   });
 }
 
