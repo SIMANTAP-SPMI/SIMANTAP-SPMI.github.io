@@ -38,9 +38,11 @@ export default function penggunaView(el) {
 
   const form = (u) => {
     const baru = !u.id;
+    const calon = S.kurPengguna.filter(k => k.email && !sembunyi(k.email) && !S.pengguna.some(x => x.id === k.email.toLowerCase())).sort((a, b) => (a.nama || a.email).localeCompare(b.nama || b.email));
     const lama = (u.peran || []).map(k => namaPeran(k, u)), daftar = PILIH.concat(lama.filter(k => !PILIH.includes(k) && ROLES[k]));
     openDrawer(`<div class="card-h"><h3>${baru ? 'Tambah pengguna' : 'Ubah pengguna'}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
     <div class="card"><div style="display:grid;gap:12px">
+      ${baru ? `<div class="field"><label>Cari akun yang sudah terdaftar di KUREKAM</label><input class="inp" id="u-cari" list="u-kur" placeholder="Ketik nama atau email, lalu pilih" autocomplete="off"><datalist id="u-kur">${calon.map(k => `<option value="${esc((k.nama || k.email) + ' · ' + k.email)}"></option>`).join('')}</datalist><div class="muted small" style="margin-top:4px">${calon.length} akun KUREKAM belum terdaftar di sini. Email dan nama terisi otomatis; tinggal pilih peran dan unitnya.</div></div>` : ''}
       <div class="field"><label>Email akun masuk</label><input class="inp" id="u-e" type="email" value="${esc(u.email || '')}" ${baru ? '' : 'readonly'}></div>
       <div class="field"><label>Nama</label><input class="inp" id="u-n" value="${esc(u.nama || '')}"></div>
       <div class="field"><label>Peran (boleh lebih dari satu)</label><div style="display:grid;gap:6px">${daftar.map(k => `<label class="small"><input type="checkbox" name="u-p" value="${k}" ${lama.includes(k) ? 'checked' : ''}> <b>${ROLES[k].nama}</b> · ${ROLES[k].ket}</label>`).join('')}</div></div>
@@ -51,6 +53,8 @@ export default function penggunaView(el) {
       ${baru ? '' : `<button class="btn" id="u-d" style="color:#b42335">${icon('trash')} Hapus pengguna</button>`}
       ${DB.mode === 'firebase' && !baru ? `<div class="filters" style="margin:0"><input class="inp" id="u-pw" type="text" placeholder="Kata sandi sementara (min. 8 karakter)" style="flex:1;min-width:180px"><button class="btn sm" id="u-akun">${icon('plus')} Buatkan akun masuk</button><button class="btn sm" id="u-rst">Kirim tautan atur kata sandi</button></div>` : ''}
     </div></div>`, d => {
+      const cari = d.querySelector('#u-cari');
+      if (cari) cari.oninput = () => { const k = calon.find(x => (x.nama || x.email) + ' · ' + x.email === cari.value); if (k) { d.querySelector('#u-e').value = k.email.toLowerCase(); d.querySelector('#u-n').value = k.nama || ''; } };
       d.querySelector('#u-s').onclick = async () => {
         const email = d.querySelector('#u-e').value.trim().toLowerCase();
         const peran = Array.from(d.querySelectorAll('input[name=u-p]:checked')).map(c => c.value);
