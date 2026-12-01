@@ -124,6 +124,9 @@ function gantt(g, rtmTgl) {
     <div class="muted small" style="margin-top:6px"><span style="color:#ef4444">■</span> hari ini ${tgl(h)}${rtmTgl && rtmTgl >= awal && rtmTgl <= akhir ? ` · <span style="color:#a855f7">■</span> RTM ${tgl(rtmTgl)}` : ''}</div></div></div>`;
 }
 
+/** Auditee hanya melihat barisnya sendiri; auditor hanya auditee yang ditugaskan; SPM, Wakil Direktur I, dan Pimpinan melihat semua. */
+const bolehLihatBaris = (b) => eAuditee(ctx.role) ? b.auditee === ctx.unit : ctx.role === 'auditor' ? (b.auditor || []).includes(ctx.auditor) : true;
+
 /* ---------- tampilan tab ---------- */
 export function siklusTab(el, ulang) {
   const y = tahunAktif(), s = siklusTahun(y), spm = adaSPM(); if (s) isiAuditor(s);
@@ -145,7 +148,7 @@ export function siklusTab(el, ulang) {
       ${gantt(g, rtmTgl)}
       <h4 style="margin:16px 0 6px">Lingkup dan kemajuan per auditee</h4>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Auditee</th><th>Lingkup AMI</th><th>Evaluasi diri</th><th>Sudah diaudit</th><th>Tindakan koreksi</th><th>Penanda</th>${spm ? '<th></th>' : ''}</tr></thead><tbody>
-      ${g.baris.map(b => { const k = kemajuan(g, b, y), sebagian = b.lingkup && b.lingkup.mode === 'sebagian'; const lw = [k.tED && 'Evaluasi diri terlambat', k.tLap && 'Audit terlambat', k.tTK && 'Tindakan koreksi terlambat'].filter(Boolean);
+      ${g.baris.filter(b => bolehLihatBaris(b)).map(b => { const k = kemajuan(g, b, y), sebagian = b.lingkup && b.lingkup.mode === 'sebagian'; const lw = [k.tED && 'Evaluasi diri terlambat', k.tLap && 'Audit terlambat', k.tTK && 'Tindakan koreksi terlambat'].filter(Boolean);
         return `<tr><td><b>${b.auditee}</b><div class="muted small">${esc((UNIT[b.auditee] || {}).nama || '')}</div></td>
           <td>${sebagian ? tg('#8b5cf6', 'Sebagian') : tg('#10b981', 'Semua')} <b>${k.n}</b> dari ${k.semuaAktif} indikator<div class="small muted" style="margin-top:3px">Auditor: ${(b.auditor || []).length ? (b.auditor || []).map(id => esc((AUDITORS.find(a => a.id === id) || {}).nama || id)).join(', ') : '<span style="color:#f0616d">belum dipilih</span>'}</div></td>
           <td style="min-width:120px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:120px">${bar(k.aud, k.n, '#8b5cf6')}</td>
