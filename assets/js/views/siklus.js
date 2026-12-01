@@ -1,4 +1,4 @@
-import { S, ctx, icon, esc, can, save, toast, openDrawer, closeDrawer, eAuditee, spmLevel } from '../app.js';
+import { S, ctx, icon, esc, can, save, remove, toast, openDrawer, closeDrawer, eAuditee, spmLevel } from '../app.js';
 import { chart, AX, countUp, gaugeOption } from '../charts.js';
 import { UNITS, UNIT, AUDITORS } from '../seed.js';
 import { BULAN } from '../scoring.js';
@@ -6,6 +6,7 @@ import { active, summary, indStat, stBadge, fmtV, targetTxt } from './common.js'
 import { detail } from './indikator.js';
 import { siklusTab, dalamLingkup } from './amisiklus.js';
 import { cekAmiSelesai, ubahJadwalLive } from './arsip.js';
+import { izinHapus } from './persetujuan.js';
 import { temuanTahun, tahunBar, bindTahun, tahunAktif, berjalan, temuanTabel, drawerTemuan, drawerRtlRtm, kartuTL, amiTahun, rtmTahun, statTahun, tulis, bolehAuditee, bolehAuditor, ketBadge, tg, tgl, beritaAcara, notulen, KAT, RST, today as hariIni } from './siklus-core.js';
 
 const TEMUAN = { 'Terlampaui': '#0ea5e9', 'Sesuai': '#10b981', 'Observasi': '#f5a524', 'KTS Minor': '#fb923c', 'KTS Mayor': '#f0616d' };
@@ -27,7 +28,7 @@ function amiLive(el, ulang) {
     <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI</h3><div class="sub">Auditor tidak ditugaskan ke unit asalnya</div></div><div class="sp"></div>${spmLevel() ? `<button class="btn pri" id="addAmi">${icon('plus')} Jadwal baru</button>` : ''}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Auditee</th><th>Auditor</th><th>Tanggal</th><th>Status</th><th></th></tr></thead><tbody>
     ${S.ami.map(a => `<tr><td><b>${a.id}</b></td><td><b>${a.auditee}</b><div class="muted small">${esc(UNIT[a.auditee].nama)}</div></td><td>${a.auditor.map(audName).join(', ')}</td><td>${a.tgl}</td><td><span class="st ${a.status === 'Selesai' ? 'ok' : 'near'}">${a.status}</span></td>
-      <td>${spmLevel() ? `${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button>` : ''}</td></tr>`).join('')}
+      <td>${spmLevel() ? `${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button> <button class="btn sm ghost danger" data-hapusami="${a.id}">${icon('trash')} Hapus</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
   </div>
   ${ctx.role === 'auditor' ? `<div class="card" style="margin-top:18px"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('user')}</span><div><h3>Penugasan ${esc(me.nama)}</h3><div class="sub">Unit asal: ${me.home} (tidak dapat diaudit oleh Anda)</div></div></div>
@@ -35,6 +36,14 @@ function amiLive(el, ulang) {
   el.querySelectorAll('.kpi .val').forEach(v => countUp(v, +v.dataset.n));
   el.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => detail(tr.dataset.id, () => ulang()));
   el.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { const a = S.ami.find(x => x.id === b.dataset.done); a.status = 'Selesai'; await save('ami', a, `AMI ${a.id} selesai`); toast('Jadwal AMI ditandai selesai'); await cekAmiSelesai(a); ulang(); });
+  el.querySelectorAll('[data-hapusami]').forEach(b => b.onclick = async () => {
+    const a = S.ami.find(x => x.id === b.dataset.hapusami); if (!a) return;
+    const mulai = a.status === 'Selesai' || a.tgl <= hariIni();
+    const alasan = (prompt(`Hapus jadwal ${a.id} (${a.auditee}, ${a.tgl})? Tulis alasan:`) || '').trim(); if (!alasan) return;
+    if (alasan.length < 5) return toast('Alasan wajib diisi (min. 5 huruf)');
+    if (mulai && !(await izinHapus('hapus-jadwal', a.id, 2000 + (+String(a.id).slice(4, 6)), alasan))) return ulang();
+    await remove('ami', a.id, `Jadwal ${a.id} (${a.auditee}) dihapus. Alasan: ${alasan}`); toast('Jadwal dihapus'); ulang();
+  });
   el.querySelectorAll('[data-ubah]').forEach(b => b.onclick = () => ubahJadwalLive(S.ami.find(x => x.id === b.dataset.ubah), ulang, (a, aksi) => save('ami', a, aksi)));
   const add = el.querySelector('#addAmi');
   if (add) add.onclick = () => openDrawer(`<div class="card-h"><h3>Jadwal AMI baru</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>

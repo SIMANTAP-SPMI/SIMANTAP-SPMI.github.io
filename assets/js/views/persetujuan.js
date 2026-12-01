@@ -7,7 +7,7 @@ import { DB } from '../db.js';
 const COL = 'persetujuan';
 const WARNA = { Menunggu: '#f5a524', Disetujui: '#10b981', Ditolak: '#f0616d', Terpakai: '#94a3b8' };
 const waktu = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-export const JENIS = { 'hapus-isian': 'Hapus isian evaluasi diri dan hasil audit', 'reset-ami': 'Reset kegiatan AMI', 'hapus-gelombang': 'Hapus gelombang dan keluarkan auditee dari siklus', 'keluar-siklus': 'Keluarkan auditee yang sudah berisian dari siklus' };
+export const JENIS = { 'hapus-jadwal': 'Hapus jadwal AMI yang sudah berjalan', 'hapus-isian': 'Hapus isian evaluasi diri dan hasil audit', 'reset-ami': 'Reset kegiatan AMI', 'hapus-gelombang': 'Hapus gelombang dan keluarkan auditee dari siklus', 'keluar-siklus': 'Keluarkan auditee yang sudah berisian dari siklus' };
 
 export async function daftarPermintaan() {
   try { return (await DB.daftarDok(COL, 'tipe', 'permintaan')).sort((a, b) => String(b.t).localeCompare(String(a.t))); }
