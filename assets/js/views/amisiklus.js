@@ -129,12 +129,11 @@ export function siklusTab(el, ulang) {
     el.innerHTML = `<div class="card empty" style="text-align:center;padding:28px"><h3>Siklus AMI ${y} belum ditetapkan</h3>
       <p class="muted small" style="max-width:560px;margin:8px auto">Selama belum ditetapkan, semua indikator aktif setiap unit ikut diaudit. SPM menetapkan tanggal tahapan dan lingkup indikator per auditee di sini.</p>
       ${spm && y === berjalan() ? `<button class="btn pri" id="buat">${icon('plus')} Susun siklus ${y} dari jadwal AMI</button>` : `<div class="muted small">${spm ? 'Hanya siklus tahun berjalan yang dapat disusun.' : 'Penetapan dilakukan oleh SPM.'}</div>`}
-      ${spm && y === berjalan() ? `<div style="margin-top:14px"><button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button></div>` : ''}</div>`;
-    const rs = el.querySelector('#rstAmi'); if (rs) rs.onclick = () => dialogReset(y, ulang);
+      </div>`;
     const b = el.querySelector('#buat'); if (b) b.onclick = async () => { if (await simpan(buatDariJadwal(y))) { toast('Siklus disusun dari jadwal AMI; atur tanggal dan lingkup sesuai kebutuhan'); ulang(); } };
     return;
   }
-  el.innerHTML = `<div id="pst"></div><div id="dash"></div><div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
+  el.innerHTML = `<div id="pst"></div><div id="dash"></div><div class="card" style="padding:10px 14px;margin-bottom:14px"><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
   ${s.gelombang.map((g, gi) => {
     const dobel = g.baris.length;
     return `<div class="card" style="margin-bottom:16px">
@@ -159,7 +158,6 @@ export function siklusTab(el, ulang) {
   el.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => dialogAuditee(s, +b.dataset.aud, ulang));
   panelPersetujuan(el.querySelector('#pst'), ulang);
   if (y === berjalan()) dashboardAMI(el.querySelector('#dash'), s, y, ulang);
-  const rs2 = el.querySelector('#rstAmi'); if (rs2) rs2.onclick = () => dialogReset(y, ulang);
   el.querySelectorAll('[data-kos]').forEach(b => b.onclick = () => dialogKosongkan(b.dataset.kos, y, ulang));
   el.querySelectorAll('[data-ling]').forEach(b => { const [gi, u] = b.dataset.ling.split('|'); b.onclick = () => dialogLingkup(s, +gi, u, ulang); });
   const gel = el.querySelector('#gel');
@@ -278,29 +276,37 @@ function dialogKosongkan(unit, y, ulang) {
   });
 }
 
-/** Reset semua kegiatan AMI satu tahun (mis. data contoh sebelum SPM menjadwalkan AMI sungguhan). Arsip pengaman dibuat dulu; alasan wajib. */
-function dialogReset(y, ulang) {
-  const p = 'AMI-' + String(y).slice(2), jadwal = S.ami.filter(a => String(a.id).startsWith(p)), nED = S.indikator.filter(i => i.ed).length, nAmi = S.indikator.filter(i => i.ami).length;
-  openDrawer(`<div class="card-h"><h3>Reset kegiatan AMI ${y}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
-    <div class="card"><div class="small" style="margin-bottom:10px">Yang ada sekarang: <b>${jadwal.length}</b> jadwal AMI, <b>${nED}</b> evaluasi diri, <b>${nAmi}</b> hasil audit. Capaian bulanan dan bukti tidak ikut terhapus.</div>
-    ${[['rED', 'Evaluasi diri semua indikator', 1], ['rAM', 'Hasil audit semua indikator', 1], ['rJ', 'Jadwal AMI ' + y + ' dan siklus/timeline-nya', 1], ['rK', 'Tindakan koreksi (RTL) hasil AMI ' + y, 0]].map(([id, t, on]) => `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${t}</label>`).join('')}
+/** Hapus satu bagian kegiatan AMI (satu tombol = satu menu, nama di dialog sama dengan judul menunya). */
+const BAGIAN = {
+  jadwal: { judul: 'Jadwal AMI', ket: 'Hanya daftar jadwal AMI yang dihapus. Tahap 1, lingkup, penugasan auditor, dan kemajuan per auditee tidak berubah.' },
+  ed: { judul: 'Evaluasi diri', ket: 'Isian evaluasi diri semua indikator dihapus. Jadwal, lingkup, hasil audit, dan tindakan koreksi tidak berubah.' },
+  ami: { judul: 'Hasil audit', ket: 'Hasil audit semua indikator dihapus. Jadwal, lingkup, evaluasi diri, dan tindakan koreksi tidak berubah.' },
+  tk: { judul: 'Tindakan koreksi', ket: 'Tindakan koreksi (temuan dan tindak lanjutnya) pada siklus ini dihapus. Jadwal, lingkup, evaluasi diri, dan hasil audit tidak berubah.' }
+};
+function dialogHapusBagian(jenis, y, ulang) {
+  const B = BAGIAN[jenis], p = 'AMI-' + String(y).slice(2), jadwal = S.ami.filter(a => String(a.id).startsWith(p));
+  const rt = () => S.rtl.filter(r => { const m = String(r.sumberRTL || '').match(/\d{4}/); return (m ? +m[0] : berjalan()) === y; });
+  const n = jenis === 'jadwal' ? jadwal.length : jenis === 'ed' ? S.indikator.filter(i => i.ed).length : jenis === 'ami' ? S.indikator.filter(i => i.ami).length : rt().length + (((S.ppepp.find(x => x.tahun === y) || {}).temuan || []).length);
+  openDrawer(`<div class="card-h"><h3>Hapus ${B.judul} ${y}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
+    <div class="card"><div class="small" style="margin-bottom:10px">Yang akan dihapus: <b>${n}</b> data pada menu <b>${B.judul}</b>.</div><div class="small">${B.ket}</div>
     <div class="field" style="margin-top:12px"><label>Alasan (wajib)</label><input class="inp" id="rAl" placeholder="Mis. data contoh, AMI belum dijadwalkan SPM"></div>
-    <div class="muted small" style="margin:8px 0">Aplikasi membuat arsip otomatis dulu (menu Arsip Tahun). Setelah reset, SPM menjadwalkan AMI dari awal.</div>
-    <button class="btn pri" id="rS" style="background:#f0616d">${icon('trash')} Reset kegiatan AMI</button></div>`, d => {
+    <div class="muted small" style="margin:8px 0">Aplikasi membuat arsip otomatis dulu (menu Arsip Tahun).</div>
+    <button class="btn pri" id="rS" style="background:#f0616d">${icon('trash')} Hapus ${B.judul}</button></div>`, d => {
     d.querySelector('#rS').onclick = async () => {
-      const al = d.querySelector('#rAl').value.trim(), c = (id) => d.querySelector('#' + id).checked;
+      const al = d.querySelector('#rAl').value.trim();
       if (al.length < 5) return toast('Alasan wajib diisi');
-      if (UNITS.some(u => sudahMulai(u.id, y)) && !(await izinHapus('reset-ami', 'semua auditee', y, al))) { closeDrawer(); return ulang(); }
-      try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum reset kegiatan AMI', id: `A${y}-reset-${Date.now().toString(36)}` }); }
-      catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap reset tanpa arsip?')) return; }
-      for (const i of S.indikator) { let u = false; if (c('rED') && i.ed) { delete i.ed; u = true; } if (c('rAM') && i.ami) { delete i.ami; u = true; } if (u) await save('indikator', i); }
-      if (c('rJ')) { for (const a of jadwal) await remove('ami', a.id); S.siklus = (S.siklus || []).filter(x => x.tahun !== y); try { await DB.del('settings', 'siklus-' + y, semuaSettings()); } catch (e) { /* abaikan */ } }
-      if (c('rK')) {
-        const rt = S.rtl.filter(r => { const m = String(r.sumberRTL || '').match(/\d{4}/); return (m ? +m[0] : berjalan()) === y; }); for (const r of rt) await remove('rtl', r.id);
+      if (!n) return toast('Tidak ada data untuk dihapus');
+      if (UNITS.some(u => sudahMulai(u.id, y)) && !(await izinHapus('reset-ami', B.judul, y, al))) { closeDrawer(); return ulang(); }
+      try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum hapus ' + B.judul, id: `A${y}-hapus-${jenis}-${Date.now().toString(36)}` }); }
+      catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap hapus tanpa arsip?')) return; }
+      if (jenis === 'jadwal') for (const a of jadwal) await remove('ami', a.id);
+      if (jenis === 'ed' || jenis === 'ami') for (const i of S.indikator) if (i[jenis]) { delete i[jenis]; await save('indikator', i); }
+      if (jenis === 'tk') {
+        for (const r of rt()) await remove('rtl', r.id);
         const dp = S.ppepp.find(x => x.tahun === y); if (dp && (dp.temuan || []).length) { dp.temuan = []; await save('ppepp', dp); }
       }
-      await addLog(`Reset kegiatan AMI ${y}. Alasan: ${al}`);
-      closeDrawer(); toast('Kegiatan AMI ' + y + ' direset'); ulang();
+      await addLog(`Hapus ${B.judul} ${y}. Alasan: ${al}`);
+      closeDrawer(); toast(B.judul + ' ' + y + ' dihapus'); ulang();
     };
   });
 }
@@ -337,12 +343,13 @@ function dashboardAMI(box, s, y, ulang) {
   const cnt = (f) => semuaJ.filter(a => f === 'semua' || (f === 'selesai' ? a.status === 'Selesai' : f === 'terlambat' ? a.status !== 'Selesai' && a.tgl < h0 : a.status !== 'Selesai' && a.tgl >= h0)).length;
   const chips = [['semua', 'Semua'], ['akan', 'Akan datang'], ['terlambat', 'Terlambat'], ['selesai', 'Selesai']].map(([k, n]) => `<button class="btn sm ${fJ === k ? '' : 'ghost'}" data-fj="${k}">${n} (${cnt(k)})</button>`).join(' ');
   box.innerHTML = `<div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${kartu}</div>
-  ${K.length && !pelaksana ? `<div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('pulse')}</span><div><h3>${auditor ? 'Kemajuan audit saya' : 'Kemajuan per auditee'}</h3><div class="sub">Evaluasi diri, audit, dan tindakan koreksi terhadap lingkup AMI</div></div></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Auditee</th><th>Auditor</th><th>Evaluasi diri</th><th>Audit</th><th>Tindakan koreksi</th></tr></thead><tbody>${K.map(k => `<tr><td><b>${esc(k.u)}</b><div class="muted small">${esc((UNIT[k.u] || {}).nama || '')}</div></td><td class="small">${esc(namaAud(k.b.auditor))}</td><td style="min-width:110px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:110px">${bar(k.aud, k.n, '#8b5cf6')}</td><td style="min-width:110px">${k.tm ? bar(k.cl, k.tm, '#10b981') : '<span class="muted small">belum ada temuan</span>'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${K.length && !pelaksana ? `<div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('pulse')}</span><div><h3>${auditor ? 'Kemajuan audit saya' : 'Kemajuan per auditee'}</h3><div class="sub">Evaluasi diri, hasil audit, dan tindakan koreksi terhadap lingkup AMI</div></div>${spm && y === berjalan() ? `<div class="sp"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ghost danger" data-hbag="ed">${icon('trash')} Hapus Evaluasi diri</button><button class="btn sm ghost danger" data-hbag="ami">${icon('trash')} Hapus Hasil audit</button><button class="btn sm ghost danger" data-hbag="tk">${icon('trash')} Hapus Tindakan koreksi</button></div>` : ''}</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Auditee</th><th>Auditor</th><th>Evaluasi diri</th><th>Hasil audit</th><th>Tindakan koreksi</th></tr></thead><tbody>${K.map(k => `<tr><td><b>${esc(k.u)}</b><div class="muted small">${esc((UNIT[k.u] || {}).nama || '')}</div></td><td class="small">${esc(namaAud(k.b.auditor))}</td><td style="min-width:110px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:110px">${bar(k.aud, k.n, '#8b5cf6')}</td><td style="min-width:110px">${k.tm ? bar(k.cl, k.tm, '#10b981') : '<span class="muted small">belum ada temuan</span>'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   ${lihatSemua && inds.length ? `<div class="grid g2" style="margin-bottom:14px"><div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f0616d">${icon('audit')}</span><div><h3>Komposisi hasil audit</h3></div></div><div class="chart" id="dPie"></div></div><div class="card"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('dash')}</span><div><h3>Hasil audit per auditee</h3></div></div><div class="chart" id="dBar"></div></div></div>` : ''}
-  <div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI ${y}</h3><div class="sub">${spm ? 'Dibuat otomatis dari penugasan di Atur lingkup. Tanggal dapat diubah per jadwal.' : 'Jadwal dan auditor yang bertugas'}</div></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI ${y}</h3><div class="sub">${spm ? 'Dibuat otomatis dari penugasan di Atur lingkup. Tanggal dapat diubah per jadwal.' : 'Jadwal dan auditor yang bertugas'}</div>${spm && y === berjalan() ? `<div class="sp"></div><button class="btn sm ghost danger" data-hbag="jadwal">${icon('trash')} Hapus Jadwal AMI</button>` : ''}</div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${chips}<input id="qJ" class="inp" placeholder="Cari auditee atau auditor" value="${esc(qJ)}" style="max-width:220px;margin-left:auto"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Auditee</th><th>Auditor</th><th>Tanggal</th><th>Status</th>${spm ? '<th></th>' : ''}</tr></thead><tbody>${jadwal.map(a => `<tr><td><b>${esc(a.id)}</b></td><td><b>${esc(a.auditee)}</b><div class="muted small">${esc((UNIT[a.auditee] || {}).nama || '')}</div></td><td>${esc(namaAud(a.auditor))}</td><td>${tgl(a.tgl)}</td><td><span class="st ${a.status === 'Selesai' ? 'ok' : 'near'}">${esc(a.status)}</span></td>
       ${spm ? `<td style="white-space:nowrap">${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button> <button class="btn sm ghost danger" data-hapusami="${a.id}">${icon('trash')} Hapus</button></td>` : ''}</tr>`).join('') || `<tr><td class="empty" colspan="6">${s ? 'Belum ada jadwal. Pilih auditor di Atur lingkup pada tabel di bawah.' : 'Siklus belum ditetapkan.'}</td></tr>`}</tbody></table></div></div>`;
+  box.querySelectorAll('[data-hbag]').forEach(b => b.onclick = () => dialogHapusBagian(b.dataset.hbag, y, ulang));
   box.querySelectorAll('[data-fj]').forEach(b => b.onclick = () => { fJ = b.dataset.fj; dashboardAMI(box, s, y, ulang); });
   const qi = box.querySelector('#qJ'); if (qi) qi.oninput = () => { qJ = qi.value; const pos = qi.selectionStart; dashboardAMI(box, s, y, ulang); const n = box.querySelector('#qJ'); n.focus(); n.setSelectionRange(pos, pos); };
   box.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { const a = S.ami.find(x => x.id === b.dataset.done); a.status = 'Selesai'; await save('ami', a, `AMI ${a.id} selesai`); toast('Jadwal AMI ditandai selesai'); await cekAmiSelesai(a); ulang(); });
