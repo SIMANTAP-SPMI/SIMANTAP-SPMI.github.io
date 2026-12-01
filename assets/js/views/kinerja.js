@@ -33,7 +33,7 @@ const jatuhTempo = (g, k) => { const b = batas(g, k); return !b || today() > b; 
 const batas = (g, k) => { const t = g && g.tahap.find(x => x.k === k); return t ? selesai(t) : null; };
 
 export function hitungAuditee(row) {
-  const u = row.auditee, y = tahunRow(row), g = gelombangUnit(u, y), ling = lingkupUnit(u, y), n = ling.length;
+  const u = row.auditee, y = tahunRow(row), g = gelombangUnit(u, y), ling = g ? lingkupUnit(u, y) : [], n = ling.length;
   const ed = ling.filter(i => i.ed), bED = batas(g, 'ed'), tepatED = bED ? ed.filter(i => i.ed.tgl && i.ed.tgl <= bED).length : null;
   const bukti = ling.filter(i => Object.values(i.bukti || {}).some(a => a.some(b => b.verified))).length;
   const dED = jatuhTempo(g, 'ed'), dLap = jatuhTempo(g, 'lap');
@@ -48,7 +48,7 @@ export function hitungAuditee(row) {
 export function hitungAuditor(id) {
   const semuaRows = barisPeriode().filter(a => (a.auditor || []).includes(id)), rows = semuaRows.filter(a => jatuhTempo(gelombangUnit(a.auditee, tahunRow(a)), 'lap'));
   let n = 0, aud = 0, tepat = 0, tm = [];
-  rows.forEach(a => { const y = tahunRow(a), ling = lingkupUnit(a.auditee, y), g = gelombangUnit(a.auditee, y), b = batas(g, 'lap');
+  rows.forEach(a => { const y = tahunRow(a), g = gelombangUnit(a.auditee, y), ling = g ? lingkupUnit(a.auditee, y) : [], b = batas(g, 'lap');
     n += ling.length; const diaudit = ling.filter(i => i.ami); aud += diaudit.length; if (b) tepat += diaudit.filter(i => i.ami.tgl && i.ami.tgl <= b).length; tm = tm.concat(temuanTahun(y).filter(t => t.unit === a.auditee)); });
   const adaB = rows.some(a => batas(gelombangUnit(a.auditee, tahunRow(a)), 'lap')), lapor = tm.filter(t => ['Menunggu verifikasi', 'Close'].includes(t.status)), ver = lapor.filter(t => t.status === 'Close').length;
   return Object.assign({ id, nama: audNama(id), unit: semuaRows.map(a => a.auditee).join(', ') }, skorDari([

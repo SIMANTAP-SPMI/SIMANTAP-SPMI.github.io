@@ -36,7 +36,9 @@ export default function tugasSaya(el) {
 }
 
 function htmlAuditee() {
-  const u = ctx.unit, m = S.settings.bulan, g = gelombangUnit(u), a = tahapAktif(g), ling = lingkupUnit(u);
+  const u = ctx.unit, m = S.settings.bulan, g = gelombangUnit(u), a = tahapAktif(g);
+  if (!g) return `<div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f5a524">${icon('flag')}</span><div><h3>Tugas saya · ${esc(ROLES[ctx.role].nama)} ${esc(u)}</h3><div class="sub">Siklus AMI ${berjalan()}</div></div></div><div class="empty">AMI belum dijadwalkan oleh SPM untuk ${esc(u)}. Belum ada evaluasi diri atau tindak lanjut yang perlu dikerjakan; Bapak/Ibu akan diberi tahu saat jadwal ditetapkan.</div></div>`;
+  const ling = lingkupUnit(u);
   const belumED = ling.filter(i => !i.ed), tanpaBukti = ling.filter(i => !((i.bukti || {})[m] || []).length);
   const tk = temuanTahun(berjalan()).filter(t => t.unit === u && terbuka(t));
   const deadline = [a && a.t ? selesai(a.t) : '', ...tk.map(t => t.tenggat)].filter(x => x && x >= today()).sort()[0];
@@ -57,8 +59,8 @@ function htmlAuditee() {
 
 function htmlAuditor() {
   const id = ctx.auditor, nama = (AUDITORS.find(x => x.id === id) || {}).nama || 'Auditor';
-  const tugas = S.ami.filter(a => (a.auditor || []).includes(id) && a.status !== 'Selesai');
-  const units = tugas.map(a => a.auditee), a0 = tugas.length ? tahapAktif(gelombangUnit(tugas[0].auditee)) : null;
+  const tugas = S.ami.filter(a => (a.auditor || []).includes(id) && a.status !== 'Selesai' && gelombangUnit(a.auditee));
+  const units = tugas.map(a => a.auditee).filter(u => gelombangUnit(u)), a0 = tugas.length ? tahapAktif(gelombangUnit(tugas[0].auditee)) : null;
   const perUnit = units.map(u => { const ling = lingkupUnit(u); return { u, n: ling.length, aud: ling.filter(i => i.ami).length, belum: ling.filter(i => !i.ami) }; });
   const belum = perUnit.flatMap(p => p.belum);
   const ver = temuanTahun(berjalan()).filter(t => units.includes(t.unit) && t.status === 'Menunggu verifikasi');

@@ -3,7 +3,7 @@
    Data: dokumen "siklus-<tahun>" di koleksi settings (aturan Firestore settings: baca anggota, tulis SPM), sehingga tidak perlu koleksi baru.
    Bentuk dokumen: { id, tahun, gelombang: [{ id, nama, mulai, tahap: [{ k, nama, pj, mulai, hari, kunci }], baris: [{ auditee, lingkup: { mode: 'semua'|'sebagian', ids: [] } }] }] }.
    Tanpa dokumen siklus, semua indikator aktif ikut AMI (perilaku lama). */
-import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, addLog } from '../app.js';
+import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, remove, addLog } from '../app.js';
 import { buatPotret } from './arsip.js';
 import { DB } from '../db.js';
 import { UNITS, UNIT, SUMBER } from '../seed.js';
@@ -105,11 +105,13 @@ export function siklusTab(el, ulang) {
   if (!s) {
     el.innerHTML = `<div class="card empty" style="text-align:center;padding:28px"><h3>Siklus AMI ${y} belum ditetapkan</h3>
       <p class="muted small" style="max-width:560px;margin:8px auto">Selama belum ditetapkan, semua indikator aktif setiap unit ikut diaudit. SPM menetapkan tanggal tahapan dan lingkup indikator per auditee di sini.</p>
-      ${spm && y === berjalan() ? `<button class="btn pri" id="buat">${icon('plus')} Susun siklus ${y} dari jadwal AMI</button>` : `<div class="muted small">${spm ? 'Hanya siklus tahun berjalan yang dapat disusun.' : 'Penetapan dilakukan oleh SPM.'}</div>`}</div>`;
+      ${spm && y === berjalan() ? `<button class="btn pri" id="buat">${icon('plus')} Susun siklus ${y} dari jadwal AMI</button>` : `<div class="muted small">${spm ? 'Hanya siklus tahun berjalan yang dapat disusun.' : 'Penetapan dilakukan oleh SPM.'}</div>`}
+      ${spm && y === berjalan() ? `<div style="margin-top:14px"><button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button></div>` : ''}</div>`;
+    const rs = el.querySelector('#rstAmi'); if (rs) rs.onclick = () => dialogReset(y, ulang);
     const b = el.querySelector('#buat'); if (b) b.onclick = async () => { if (await simpan(buatDariJadwal(y))) { toast('Siklus disusun dari jadwal AMI; atur tanggal dan lingkup sesuai kebutuhan'); ulang(); } };
     return;
   }
-  el.innerHTML = `<div class="card" style="padding:10px 14px;margin-bottom:14px"><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
+  el.innerHTML = `<div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
   ${s.gelombang.map((g, gi) => {
     const dobel = g.baris.length;
     return `<div class="card" style="margin-bottom:16px">
@@ -132,6 +134,7 @@ export function siklusTab(el, ulang) {
   el.querySelectorAll('[data-tgl]').forEach(b => b.onclick = () => dialogTanggal(s, +b.dataset.tgl, ulang));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => dialogHapus(s, +b.dataset.del, ulang));
   el.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => dialogAuditee(s, +b.dataset.aud, ulang));
+  const rs2 = el.querySelector('#rstAmi'); if (rs2) rs2.onclick = () => dialogReset(y, ulang);
   el.querySelectorAll('[data-kos]').forEach(b => b.onclick = () => dialogKosongkan(b.dataset.kos, y, ulang));
   el.querySelectorAll('[data-ling]').forEach(b => { const [gi, u] = b.dataset.ling.split('|'); b.onclick = () => dialogLingkup(s, +gi, u, ulang); });
   const gel = el.querySelector('#gel');
@@ -237,6 +240,29 @@ function dialogKosongkan(unit, y, ulang) {
       for (const i of inds) { let ubah = false; if (dED && i.ed) { delete i.ed; ubah = true; } if (dAM && i.ami) { delete i.ami; ubah = true; } if (ubah) await save('indikator', i); }
       await addLog(`Hapus isian ${unit}: ${dED ? nED + ' evaluasi diri ' : ''}${dAM ? nAmi + ' hasil audit' : ''}. Alasan: ${alasan}`);
       closeDrawer(); toast('Isian ' + unit + ' dihapus'); ulang();
+    };
+  });
+}
+
+/** Reset semua kegiatan AMI satu tahun (mis. data contoh sebelum SPM menjadwalkan AMI sungguhan). Arsip pengaman dibuat dulu; alasan wajib. */
+function dialogReset(y, ulang) {
+  const p = 'AMI-' + String(y).slice(2), jadwal = S.ami.filter(a => String(a.id).startsWith(p)), nED = S.indikator.filter(i => i.ed).length, nAmi = S.indikator.filter(i => i.ami).length;
+  openDrawer(`<div class="card-h"><h3>Reset kegiatan AMI ${y}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
+    <div class="card"><div class="small" style="margin-bottom:10px">Yang ada sekarang: <b>${jadwal.length}</b> jadwal AMI, <b>${nED}</b> evaluasi diri, <b>${nAmi}</b> hasil audit. Capaian bulanan dan bukti tidak ikut terhapus.</div>
+    ${[['rED', 'Evaluasi diri semua indikator', 1], ['rAM', 'Hasil audit semua indikator', 1], ['rJ', 'Jadwal AMI ' + y + ' dan siklus/timeline-nya', 1], ['rK', 'Tindakan koreksi (RTL) hasil AMI ' + y, 0]].map(([id, t, on]) => `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${t}</label>`).join('')}
+    <div class="field" style="margin-top:12px"><label>Alasan (wajib)</label><input class="inp" id="rAl" placeholder="Mis. data contoh, AMI belum dijadwalkan SPM"></div>
+    <div class="muted small" style="margin:8px 0">Aplikasi membuat arsip otomatis dulu (menu Arsip Tahun). Setelah reset, SPM menjadwalkan AMI dari awal.</div>
+    <button class="btn pri" id="rS" style="background:#f0616d">${icon('trash')} Reset kegiatan AMI</button></div>`, d => {
+    d.querySelector('#rS').onclick = async () => {
+      const al = d.querySelector('#rAl').value.trim(), c = (id) => d.querySelector('#' + id).checked;
+      if (al.length < 5) return toast('Alasan wajib diisi');
+      try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum reset kegiatan AMI', id: `A${y}-reset-${Date.now().toString(36)}` }); }
+      catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap reset tanpa arsip?')) return; }
+      for (const i of S.indikator) { let u = false; if (c('rED') && i.ed) { delete i.ed; u = true; } if (c('rAM') && i.ami) { delete i.ami; u = true; } if (u) await save('indikator', i); }
+      if (c('rJ')) { for (const a of jadwal) await remove('ami', a.id); S.siklus = (S.siklus || []).filter(x => x.tahun !== y); try { await DB.del('settings', 'siklus-' + y, semuaSettings()); } catch (e) { /* abaikan */ } }
+      if (c('rK')) { const rt = S.rtl.filter(r => String((r.sumberRTL || '')).includes(String(y))); for (const r of rt) await remove('rtl', r.id); }
+      await addLog(`Reset kegiatan AMI ${y}. Alasan: ${al}`);
+      closeDrawer(); toast('Kegiatan AMI ' + y + ' direset'); ulang();
     };
   });
 }
