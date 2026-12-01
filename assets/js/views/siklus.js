@@ -127,6 +127,7 @@ export function rtmView(el) {
     <div class="card">
       <div class="card-h"><span class="ico-badge" style="--c:#f472b6">${icon('meet')}</span><div><h3>${R ? esc(R.judul) : 'RTM ' + y}</h3><div class="sub">${R ? `${esc(R.id)} · ${tgl(R.tgl)} · ` : ''}${R ? `<span class="st ${R.status === 'Selesai' ? 'ok' : 'near'}">${esc(R.status)}</span>` : 'Belum ada data'}</div></div><div class="sp"></div>
         ${R ? `<button class="btn sm" id="nt">${icon('download')} Notulen RTM</button>` : ''}</div>
+      ${!R && live && (can('rtm') || spmLevel()) ? `<div class="small" style="margin-bottom:8px">Belum ada RTM ${y}. Jadwalkan setelah hasil AMI dan tindakan koreksi terkumpul.</div><button class="btn sm pri" id="jdwRtm" style="margin-bottom:10px">${icon('calendar')} Jadwalkan RTM ${y}</button>` : ''}
       ${R && R.peserta ? `<div class="small muted" style="margin-bottom:8px">Peserta: ${esc(R.peserta)}</div>` : ''}
       ${R && R.keputusan.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Keputusan RTM</th><th>RTL</th><th>PIC</th><th>Tenggat</th><th>Status</th></tr></thead><tbody>
         ${R.keputusan.map(k => `<tr><td>${k.no}</td><td>${esc(k.teks)}</td><td>${k.rtl ? `<a href="#" data-rtl="${k.rtl.id}"><b>${k.rtl.id}</b></a>` : '–'}</td><td>${k.rtl ? esc(k.rtl.pic) : ''}</td><td>${k.rtl ? tgl(k.rtl.tenggat) : ''}</td><td>${k.rtl ? tg(RST[k.rtl.status], k.rtl.status) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted small">Keputusan RTM belum ada.</div>'}
@@ -142,6 +143,9 @@ export function rtmView(el) {
     </tbody></table></div></div>` : ''}
   </div>`;
   bindTahun(el, ulang);
+  const jr = el.querySelector('#jdwRtm'); if (jr) jr.onclick = () => openDrawer(`<div class="card-h"><h3>Jadwalkan RTM ${y}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div><div class="card"><div class="field"><label>Tanggal RTM</label><input class="inp" type="date" id="rtmTgl" style="width:auto"></div><div class="field" style="margin-top:8px"><label>Pimpinan rapat</label><input class="inp" id="rtmPim" value="Direktur PEM Akamigas"></div><button class="btn pri" id="rtmOk" style="margin-top:10px">${icon('check')} Simpan jadwal</button></div>`, d => {
+    d.querySelector('#rtmOk').onclick = async () => { const tg = d.querySelector('#rtmTgl').value; if (!tg) return toast('Pilih tanggal RTM'); await save('rtm', { id: 'RTM-' + String(y).slice(2), judul: 'RTM Tahunan ' + y, tgl: tg, status: 'Terjadwal', pimpinan: d.querySelector('#rtmPim').value.trim() || 'Direktur PEM Akamigas', keputusan: [] }, 'RTM ' + y + ' dijadwalkan ' + tg); closeDrawer(); toast('RTM dijadwalkan'); ulang(); };
+  });
   const nt = el.querySelector('#nt'); if (nt) nt.onclick = () => notulen(y);
   el.querySelectorAll('[data-rtl]').forEach(a => a.onclick = (e) => { e.preventDefault(); drawerRtlRtm(a.dataset.rtl, y, ulang); });
   el.querySelectorAll('[data-sah]').forEach(b => b.onclick = async () => { const i = S.indikator.find(x => x.id === b.dataset.sah); i.peningkatan.rtm = true; await save('indikator', i, `RTM mengesahkan peningkatan ${i.kode}`); toast('Peningkatan disahkan'); ulang(); });

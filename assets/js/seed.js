@@ -357,7 +357,6 @@ export function buildSeed() {
   ];
   const rtm = [
     { id: 'RTM-25', judul: 'RTM Tahunan 2025', tgl: '2026-02-24', status: 'Selesai', pimpinan: 'Direktur PEM Akamigas', keputusan: ['Menetapkan target IKU/IKT 2026 selaras RSB & Kokin', 'Meningkatkan standar luaran riset prodi TI', 'Menetapkan pilot IABEE: TP & TI'] },
-    { id: 'RTM-26', judul: 'RTM Tahunan 2026', tgl: '2026-12-18', status: 'Terjadwal', pimpinan: 'Direktur PEM Akamigas', keputusan: [] }
   ];
   const settings = [{ id: 'app', bulan: partial, tahun: TAHUN, jenjang: Object.fromEntries(PRODI.map(p => [p.id, 'STr'])), seedVersi: 6 }];
   const log = [{ id: 'LO' + Date.now(), t: new Date().toISOString(), user: 'Sistem', aksi: 'Inisialisasi data ilustratif SIMANTAP 2.0' }];
