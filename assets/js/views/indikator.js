@@ -5,9 +5,9 @@ import { LAM, IABEE } from '../config.js';
 import { BLN, BULAN, fmt, skorDariRasio } from '../scoring.js';
 import { active, indStat, stBadge, sumberTags, fmtV, targetTxt, summary, isAkr, akrTag } from './common.js';
 import { remove, eAuditee } from '../app.js';
-import { dalamLingkup, terkunci } from './amisiklus.js';
+import { dalamLingkup, terkunci, gelombangUnit } from './amisiklus.js';
 
-const F = { q: '', sumber: 'ALL', unit: 'ALL', jenis: 'ALL', status: 'ALL', akr: 'ALL' };
+const F = { q: '', sumber: 'ALL', unit: 'ALL', jenis: 'ALL', status: 'ALL', akr: 'ALL', ami: null };
 
 function ppeppDots(i) {
   const st = indStat(i);
@@ -23,7 +23,9 @@ function ppeppDots(i) {
 
 export function katalog(el) {
   const all = active();
-  const list = S.indikator.filter(i =>
+  if (F.ami === null) F.ami = eAuditee() ? 'Y' : 'ALL'; /* auditee: bawaan hanya butir lingkup AMI */
+  const diAmi = (i) => !!gelombangUnit(i.unit) && dalamLingkup(i);
+  const list = S.indikator.filter(i => (F.ami === 'ALL' || (F.ami === 'Y' ? (!gelombangUnit(i.unit) || dalamLingkup(i)) : diAmi(i) === false && !!gelombangUnit(i.unit))) &&
     (F.sumber === 'ALL' || i.sumber.includes(F.sumber)) && (F.unit === 'ALL' || i.unit === F.unit) &&
     (F.jenis === 'ALL' || i.jenis === F.jenis) && (F.status === 'ALL' || indStat(i).k === F.status) && (F.akr === 'ALL' || (F.akr === 'Y') === isAkr(i)) &&
     (!F.q || (i.teks + i.kode + i.unit).toLowerCase().includes(F.q.toLowerCase())));
@@ -39,6 +41,7 @@ export function katalog(el) {
       <select class="inp" id="fj">${['ALL', 'IKU', 'IKT', 'IK'].map(j => `<option ${F.jenis === j ? 'selected' : ''} value="${j}">${j === 'ALL' ? 'Semua jenis' : j === 'IK' ? 'IK (indikator standar)' : j}</option>`).join('')}</select>
       <select class="inp" id="fs">${[['ALL', 'Semua status'], ['ok', 'Tercapai'], ['near', 'Hampir'], ['bad', 'Belum'], ['na', 'Belum diisi']].map(([k, n]) => `<option ${F.status === k ? 'selected' : ''} value="${k}">${n}</option>`).join('')}</select>
       <select class="inp" id="fk">${[['ALL', 'Semua korelasi'], ['Y', 'Berkorelasi akreditasi'], ['N', 'Audit internal saja']].map(([k, n]) => `<option ${F.akr === k ? 'selected' : ''} value="${k}">${n}</option>`).join('')}</select>
+      <select class="inp" id="fa">${[['Y', 'Butir lingkup AMI'], ['N', 'Di luar lingkup AMI (pantau bulanan)'], ['ALL', 'Semua indikator']].map(([k, n]) => `<option ${F.ami === k ? 'selected' : ''} value="${k}">${n}</option>`).join('')}</select>
       ${can('indikator') ? `<button class="btn pri" id="add">${icon('plus')} Input indikator</button>` : ''}
     </div>
     <div class="seg" id="sseg" style="margin-bottom:12px"><button data-s="ALL" class="${F.sumber === 'ALL' ? 'on' : ''}">Semua sumber</button>${SUMBER.map(s => `<button data-s="${s.id}" class="${F.sumber === s.id ? 'on' : ''}" title="${s.nama}">${s.id}</button>`).join('')}</div>
@@ -46,7 +49,7 @@ export function katalog(el) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Indikator</th><th>Unit</th><th class="num">Target</th><th class="num">Capaian</th><th>Status</th><th>PPEPP</th></tr></thead><tbody>
     ${list.map(i => { const st = indStat(i); return `<tr class="click" data-id="${i.id}" style="${i.aktif ? '' : 'opacity:.45'}">
       <td><b>${i.kode}</b><div class="muted small">${i.jenis}${i.iku ? ' · ' + i.iku : ''}</div></td>
-      <td style="min-width:260px">${esc(i.teks)}<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${sumberTags(i)}${i.lam ? `<span class="tag" style="--c:#0f766e">LAM ${i.lam}</span>` : ''}${i.sp ? `<span class="tag" style="--c:#7c3aed">${i.sp}</span>` : ''}${akrTag(i)}</div></td>
+      <td style="min-width:260px">${esc(i.teks)}<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${diAmi(i) ? '<span class="tag" style="--c:#8b5cf6">Lingkup AMI</span>' : ''}${sumberTags(i)}${i.lam ? `<span class="tag" style="--c:#0f766e">LAM ${i.lam}</span>` : ''}${i.sp ? `<span class="tag" style="--c:#7c3aed">${i.sp}</span>` : ''}${akrTag(i)}</div></td>
       <td><b>${i.unit}</b></td><td class="num">${targetTxt(i)}</td><td class="num"><b>${fmtV(i, st.v)}</b></td><td>${stBadge(st.k)}</td><td>${ppeppDots(i)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Tidak ada indikator yang cocok.</td></tr>'}
     </tbody></table></div>
   </div>`;
@@ -55,6 +58,7 @@ export function katalog(el) {
   el.querySelector('#fu').onchange = e => { F.unit = e.target.value; re(); };
   el.querySelector('#fj').onchange = e => { F.jenis = e.target.value; re(); };
   el.querySelector('#fs').onchange = e => { F.status = e.target.value; re(); };
+  el.querySelector('#fa').onchange = e => { F.ami = e.target.value; re(); };
   el.querySelector('#fk').onchange = e => { F.akr = e.target.value; re(); };
   el.querySelectorAll('#sseg button').forEach(b => b.onclick = () => { F.sumber = b.dataset.s; re(); });
   el.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => detail(tr.dataset.id, re));
