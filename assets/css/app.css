@@ -325,3 +325,4 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
   .tbl th { position: static; }
   @page { size: A4; margin: 14mm; }
 }
+body.simulasi #top{box-shadow:inset 0 -3px 0 #f0616d;background:rgba(240,97,109,.08)}

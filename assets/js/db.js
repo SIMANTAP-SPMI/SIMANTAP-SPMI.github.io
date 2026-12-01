@@ -66,6 +66,7 @@ export const DB = {
   useLocal() { mode = 'local'; },
   /** Membuat akun masuk tanpa mengeluarkan admin yang sedang masuk (aplikasi Firebase kedua). */
   async buatAkun(email, sandi) {
+    if (this.sim) throw new Error('tidak tersedia di mode simulasi');
     const fb = window.firebase, nama = 'simantap-daftar';
     const app2 = fb.apps.find(a => a.name === nama) || fb.initializeApp(fb.app().options, nama);
     try { await app2.auth().createUserWithEmailAndPassword(email, sandi); return 'baru'; }
@@ -97,7 +98,12 @@ export const DB = {
     return out;
   },
 
+  /* Mode simulasi: semua tulisan hanya ditampung di memori (tidak ke Firestore/penyimpanan lokal); memuat ulang halaman = data asli kembali. */
+  sim: false, _ov: {},
+  mulaiSimulasi() { this.sim = true; this._ov = {}; },
+  _ovSet(col, id, doc) { (this._ov[col] = this._ov[col] || {})[String(id)] = doc; },
   async put(col, doc, all) {
+    if (this.sim) return this._ovSet(col, doc.id, JSON.parse(JSON.stringify(doc)));
     if (mode === 'firebase') { await fs.collection(col).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); }
     else this._saveLocal(col, all);
   },
@@ -105,18 +111,25 @@ export const DB = {
   /* Dokumen sesuka hati di koleksi yang tidak dimuat saat start (arsip): disimpan, dibaca, didaftar, dan dihapus per dokumen. */
   _lsBaca(col) { try { return JSON.parse(localStorage.getItem(LS_PREFIX + col) || '[]'); } catch (e) { return []; } },
   async simpanDok(col, doc) {
+    if (this.sim) return this._ovSet(col, doc.id, JSON.parse(JSON.stringify(doc)));
     if (mode === 'firebase') { await fs.collection(col).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); return; }
     const a = this._lsBaca(col), i = a.findIndex(x => x.id === doc.id); if (i >= 0) a[i] = doc; else a.push(doc); this._saveLocal(col, a);
   },
   async bacaDok(col, id) {
+    if (this.sim && this._ov[col] && String(id) in this._ov[col]) return this._ov[col][String(id)];
     if (mode === 'firebase') { const d = await fs.collection(col).doc(String(id)).get(); return d.exists ? d.data() : null; }
     return this._lsBaca(col).find(x => x.id === id) || null;
   },
   async daftarDok(col, field, nilai) {
+    if (this.sim) { const nyata = await this._daftarNyata(col, field, nilai).catch(() => []), ov = this._ov[col] || {}; return [...nyata.filter(d => !(String(d.id) in ov)), ...Object.values(ov).filter(d => d && d[field] === nilai)]; }
+    return this._daftarNyata(col, field, nilai);
+  },
+  async _daftarNyata(col, field, nilai) {
     if (mode === 'firebase') { const snap = await fs.collection(col).where(field, '==', nilai).get(); return snap.docs.map(d => d.data()); }
     return this._lsBaca(col).filter(x => x[field] === nilai);
   },
   async hapusDok(col, id) {
+    if (this.sim) return this._ovSet(col, id, null);
     if (mode === 'firebase') { await fs.collection(col).doc(String(id)).delete(); return; }
     this._saveLocal(col, this._lsBaca(col).filter(x => x.id !== id));
   },
@@ -129,11 +142,13 @@ export const DB = {
   },
 
   async del(col, id, all) {
+    if (this.sim) return this._ovSet(col, id, null);
     if (mode === 'firebase') await fs.collection(col).doc(String(id)).delete();
     else this._saveLocal(col, all);
   },
 
   async replaceAll(col, arr) {
+    if (this.sim) return;
     if (mode === 'firebase') {
       const old = await fs.collection(col).get();
       let batch = fs.batch(), n = 0;

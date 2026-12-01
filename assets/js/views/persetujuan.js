@@ -17,7 +17,7 @@ export async function daftarPermintaan() {
 /** Izin menghapus data AMI yang sudah tercatat. Developer selalu boleh. Selain itu perlu permintaan berstatus Disetujui (dipakai sekali);
     bila belum ada, permintaan diajukan dan fungsi mengembalikan false. */
 export async function izinHapus(jenis, objek, tahun, alasan) {
-  if (eDeveloper()) return true;
+  if (eDeveloper() || DB.sim) return true;
   const ada = await daftarPermintaan();
   if (!ada) { toast('Persetujuan belum bisa diproses: aturan Firestore koleksi persetujuan belum ditambahkan'); return false; }
   const cocok = (r) => r.jenis === jenis && r.objek === objek && r.tahun === tahun;

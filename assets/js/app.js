@@ -298,6 +298,7 @@ function renderTop(route) {
     <div><div class="crumb">${route.sec}</div><h1>${route.t}</h1></div>
     <div class="sp"></div>
     ${DB.user ? `<span class="pill-db ${DB.mode === 'firebase' ? 'fb' : ''}" title="${DB.mode === 'firebase' ? 'Terhubung ke Cloud Firestore' : 'Database lokal peramban'}"><i></i><span>${DB.mode === 'firebase' ? 'Firestore' : 'Lokal'}</span></span>` : ''}
+    ${DB.sim ? `<span class="tag" style="--c:#f0616d" title="Perubahan hanya di memori peramban ini">MODE SIMULASI</span><button class="btn" id="simOff">${icon('close')} Keluar simulasi</button>` : (spmLevel() ? `<button class="btn ghost" id="simOn" title="Coba fitur tanpa mengubah data asli">${icon('target')} Simulasi</button>` : '')}
     <div class="role-box">
       <span class="ico-badge" style="--c:#6366f1;width:32px;height:32px">${icon('user')}</span>
       ${ctx.tetap && ctx.tersedia.length === 1
@@ -308,6 +309,8 @@ function renderTop(route) {
     </div>
     ${DB.user ? `<button class="btn" id="logoutBtn" title="Keluar dari ${esc(DB.user.email || '')}">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+  const so = $('#simOn'); if (so) so.onclick = () => { if (!confirm('Mulai Mode Simulasi?\n\nSemua perubahan (jadwal, hapus, isian, dan lain-lain) hanya ada di peramban ini dan TIDAK tersimpan ke data asli. Pengguna lain tidak melihatnya. Untuk keluar dan membuang semuanya, klik Keluar simulasi atau muat ulang halaman.')) return; DB.mulaiSimulasi(); document.body.classList.add('simulasi'); route_(); toast('Mode simulasi aktif: data asli aman'); };
+  const sf = $('#simOff'); if (sf) sf.onclick = () => location.reload();
   const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { if (!confirm('Keluar dari SIMANTAP 2.0?')) return; await DB.logout(); location.reload(); };
   const rs = $('#roleSel'); if (rs) rs.onchange = e => { if (!ctx.tersedia.includes(e.target.value)) return; ctx.role = e.target.value; selaraskanUnit(); saveCtx(); route_(); };
   const us = $('#unitSel'); if (us) us.onchange = e => { ctx.unit = e.target.value; saveCtx(); route_(); };
