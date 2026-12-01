@@ -89,8 +89,9 @@ function risikoTab(el, ulang) {
   const sel = (k, d) => daftar.filter(r => r.kemungkinan === k && r.dampak === d);
   const warna = (k, d) => { const v = k * d; return v >= 15 ? 'rgba(240,97,109,.28)' : v >= 8 ? 'rgba(245,165,36,.25)' : 'rgba(16,185,129,.2)'; };
   el.innerHTML = `<div class="grid g-21">
-    <div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f0616d">${icon('alert')}</span><div><h3>Daftar risiko dan mitigasi</h3><div class="sub">Risiko berasal dari temuan Mayor, temuan berulang, dan capaian akreditasi yang tipis</div></div></div>
+    <div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f0616d">${icon('alert')}</span><div><h3>Daftar risiko dan mitigasi</h3><div class="sub">Risiko berasal dari temuan Mayor, temuan berulang, dan capaian akreditasi yang tipis</div></div>${boleh ? `<div class="sp"></div><button class="btn sm pri" id="r-tambah">${icon('plus')} Tambah risiko</button>` : ''}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Risiko</th><th>Unit</th><th class="num">Skor</th><th class="num">Sisa</th><th>Status</th><th>Tren</th></tr></thead><tbody>
+    ${daftar.length ? '' : `<tr><td colspan="7" class="empty">Belum ada risiko. ${boleh ? 'Klik Tambah risiko untuk mencatat risiko pertama.' : 'SPM atau pimpinan dapat mencatat risiko.'}</td></tr>`}
     ${daftar.map(r => { const v = skor(r), sv = r.kemungkinanSisa * r.dampakSisa, k = skorKel(v), ks = skorKel(sv); return `<tr class="click" data-r="${r.id}"><td><b>${r.id}</b></td><td style="max-width:360px">${esc(r.risiko)}<div class="muted small">${esc(r.kategori)} · pemilik ${esc(r.pemilik)}</div></td><td>${esc(r.unit)}</td><td class="num"><span class="st ${k[0]}">${v} ${k[1]}</span></td><td class="num"><span class="st ${ks[0]}">${sv} ${ks[1]}</span></td><td>${tg(r.status === 'Terkendali' ? '#10b981' : r.status === 'Ditutup' ? '#64748b' : '#f5a524', r.status)}</td><td class="small" title="${(r.reviu || []).map(x => x.tahun + ': ' + x.skor).join('; ')}" style="white-space:nowrap">${(r.reviu || []).map(x => x.skor).join(' · ')}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Belum ada risiko.</td></tr>'}
     </tbody></table></div></div>
     <div class="card"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('target')}</span><div><h3>Peta risiko</h3><div class="sub">Kemungkinan (kanan) dan dampak (atas)</div></div></div>
@@ -98,6 +99,21 @@ function risikoTab(el, ulang) {
     ${[5, 4, 3, 2, 1].map(dp => `<tr><td style="width:18px;color:var(--muted);text-align:center">${dp}</td>${[1, 2, 3, 4, 5].map(k => `<td style="background:${warna(k, dp)};height:46px;border-radius:8px;text-align:center;font-weight:700;vertical-align:middle">${sel(k, dp).map(r => r.id).join(' ')}</td>`).join('')}</tr>`).join('')}
     <tr><td></td>${[1, 2, 3, 4, 5].map(k => `<td style="text-align:center;color:var(--muted)">${k}</td>`).join('')}</tr></table>
     <div class="muted small" style="margin-top:8px">Skor = kemungkinan × dampak (1–25). Tinggi ≥ 15, sedang 8–14, rendah &lt; 8. Skor sisa adalah perkiraan setelah mitigasi berjalan.</div></div></div>`;
+  const tb = el.querySelector('#r-tambah'); if (tb) tb.onclick = () => openDrawer(`<div class="card-h"><h3>Tambah risiko</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
+    <div class="card"><div class="field"><label>Risiko (uraian)</label><textarea class="inp" id="n-r" rows="3" placeholder="Mis. Persentase dosen berpendidikan doktor di bawah syarat akreditasi"></textarea></div>
+      <div class="grid g2" style="gap:8px"><div class="field"><label>Kategori</label><input class="inp" id="n-k" placeholder="Mis. SDM, Akademik, K3L"></div><div class="field"><label>Unit terkait</label><input class="inp" id="n-u" placeholder="Mis. TP, TO"></div>
+      <div class="field"><label>Pemilik risiko</label><input class="inp" id="n-p" placeholder="Mis. Wakil Direktur I"></div><div class="field"><label>Status</label><select class="inp" id="n-s">${['Terbuka', 'Dalam mitigasi', 'Terkendali', 'Ditutup'].map(s => `<option>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>Kemungkinan (1 sampai 5)</label><input class="inp" type="number" min="1" max="5" id="n-km" value="3"></div><div class="field"><label>Dampak (1 sampai 5)</label><input class="inp" type="number" min="1" max="5" id="n-dp" value="3"></div></div>
+      <div class="field"><label>Mitigasi</label><textarea class="inp" id="n-m" rows="3"></textarea></div>
+      <button class="btn pri" id="n-ok" style="margin-top:10px">${icon('check')} Simpan risiko</button></div>`, d => {
+    d.querySelector('#n-ok').onclick = async () => {
+      const g = (i) => d.querySelector(i).value.trim(), km = +g('#n-km'), dp = +g('#n-dp');
+      if (g('#n-r').length < 8) return toast('Isi uraian risiko'); if (!(km >= 1 && km <= 5 && dp >= 1 && dp <= 5)) return toast('Kemungkinan dan dampak harus 1 sampai 5');
+      const n = daftar.reduce((a, r) => Math.max(a, +String(r.id).replace(/\D/g, '') || 0), 0) + 1;
+      rd.daftar = daftar.concat([{ id: 'R' + String(n).padStart(2, '0'), risiko: g('#n-r'), kategori: g('#n-k') || 'Umum', unit: g('#n-u') || '–', pemilik: g('#n-p') || '–', kemungkinan: km, dampak: dp, kemungkinanSisa: km, dampakSisa: dp, mitigasi: g('#n-m'), status: g('#n-s'), sumber: [], reviu: [] }]);
+      delete rd._baru; await save('ppepp', rd, 'Risiko R' + String(n).padStart(2, '0') + ' ditambahkan'); closeDrawer(); toast('Risiko ditambahkan'); ulang();
+    };
+  });
   el.querySelectorAll('tr[data-r]').forEach(tr => tr.onclick = () => {
     const r = daftar.find(x => x.id === tr.dataset.r);
     openDrawer(`<div class="card-h"><h3>${r.id} · ${esc(r.kategori)}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
@@ -107,8 +123,9 @@ function risikoTab(el, ulang) {
       <div class="field" style="margin-top:10px"><label>Mitigasi</label><textarea class="inp" id="r-m" rows="3" ${boleh ? '' : 'disabled'}>${esc(r.mitigasi)}</textarea></div>
       <div class="grid g2" style="gap:8px"><div class="field"><label>Status</label><select class="inp" id="r-s" ${boleh ? '' : 'disabled'}>${['Terbuka', 'Dalam mitigasi', 'Terkendali', 'Ditutup'].map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
       <div class="field"><label>Skor sisa (kemungkinan × dampak)</label><div style="display:flex;gap:6px"><input class="inp" type="number" min="1" max="5" id="r-k" value="${r.kemungkinanSisa}" ${boleh ? '' : 'disabled'}><input class="inp" type="number" min="1" max="5" id="r-d" value="${r.dampakSisa}" ${boleh ? '' : 'disabled'}></div></div></div>
-      ${boleh ? `<button class="btn pri" id="r-simpan" style="margin-top:10px">${icon('check')} Simpan</button>` : '<div class="muted small" style="margin-top:8px">Pengubahan risiko oleh SPM atau pimpinan.</div>'}</div>`, d => {
+      ${boleh ? `<button class="btn pri" id="r-simpan" style="margin-top:10px">${icon('check')} Simpan</button> <button class="btn ghost danger" id="r-hapus" style="margin-top:10px">${icon('trash')} Hapus risiko</button>` : '<div class="muted small" style="margin-top:8px">Pengubahan risiko oleh SPM atau pimpinan.</div>'}</div>`, d => {
       d.querySelectorAll('[data-t]').forEach(a => a.onclick = (e) => { e.preventDefault(); closeDrawer(); setTimeout(() => drawerTemuan(a.dataset.t, ulang), 120); });
+      const hp = d.querySelector('#r-hapus'); if (hp) hp.onclick = async () => { if (!confirm('Hapus risiko ' + r.id + '? Tindakan ini tidak bisa dibatalkan.')) return; rd.daftar = daftar.filter(x => x.id !== r.id); await save('ppepp', rd, 'Risiko ' + r.id + ' dihapus'); closeDrawer(); toast('Risiko dihapus'); ulang(); };
       const s = d.querySelector('#r-simpan'); if (!s) return;
       s.onclick = async () => {
         const k = +d.querySelector('#r-k').value, dp = +d.querySelector('#r-d').value;

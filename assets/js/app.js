@@ -416,6 +416,11 @@ async function boot() {
     if (!m.rtm26 && r && r.status === 'Terjadwal' && !(r.keputusan || []).length && r.judul === 'RTM Tahunan 2026') {
       try { S.rtm = S.rtm.filter(x => x.id !== 'RTM-26'); await DB.del('rtm', 'RTM-26', S.rtm); m.rtm26 = true; await saveSettings(); } catch (e) { S.rtm.push(r); }
     } }
+  /* Satu kali (data bersama di Firestore): daftar risiko contoh dikosongkan; SPM mengisi risiko sungguhan lewat tombol Tambah risiko. */
+  { const m = (S.settings.mig = S.settings.mig || {}), rk = S.ppepp.find(x => x.id === 'risiko');
+    if (DB.mode === 'firebase' && !m.risiko && rk && rk.ilustratif) {
+      try { rk.daftar = []; rk.ilustratif = false; await DB.put('ppepp', rk, S.ppepp); m.risiko = true; await saveSettings(); } catch (e) { /* pengguna tanpa hak tulis: dicoba lagi saat SPM membuka aplikasi */ }
+    } }
   if (DB.mode !== 'firebase' && !S.ppepp.length) { for (const a of PPEPP_AWAL) { const c = JSON.parse(JSON.stringify(a)); S.ppepp.push(c); try { await DB.put('ppepp', c, S.ppepp); } catch (e) { /* abaikan */ } } }
   if (DB.mode !== 'firebase' && !S.lam.length) { for (const a of LAM_AWAL) { const c = JSON.parse(JSON.stringify(a)); S.lam.push(c); try { await DB.put('lam', c, S.lam); } catch (e) { /* abaikan */ } } }
   S.kurPengguna = await DB.bacaLuar('kur_pengguna');
