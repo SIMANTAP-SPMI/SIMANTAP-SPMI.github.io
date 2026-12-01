@@ -25,7 +25,7 @@ function amiLive(el, ulang) {
     <div class="card tilt"><div class="card-h"><span class="ico-badge" style="--c:#8b5cf6">${icon('dash')}</span><div><h3>Temuan per auditee</h3><div class="sub">Siklus AMI berjalan</div></div></div><div class="chart" id="bar"></div></div>
   </div>
   <div class="card" style="margin-top:18px">
-    <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI</h3><div class="sub">Auditor tidak ditugaskan ke unit asalnya</div></div><div class="sp"></div>${spmLevel() ? `<button class="btn pri" id="addAmi">${icon('plus')} Jadwal baru</button>` : ''}</div>
+    <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('calendar')}</span><div><h3>Jadwal AMI</h3><div class="sub">Auditor tidak ditugaskan ke unit asalnya</div></div><div class="sp"></div>${spmLevel() ? `<span class="muted small">Jadwal dibuat dari tab Siklus dan timeline (Atur lingkup)</span>` : ''}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Auditee</th><th>Auditor</th><th>Tanggal</th><th>Status</th><th></th></tr></thead><tbody>
     ${S.ami.map(a => `<tr><td><b>${a.id}</b></td><td><b>${a.auditee}</b><div class="muted small">${esc(UNIT[a.auditee].nama)}</div></td><td>${a.auditor.map(audName).join(', ')}</td><td>${a.tgl}</td><td><span class="st ${a.status === 'Selesai' ? 'ok' : 'near'}">${a.status}</span></td>
       <td>${spmLevel() ? `${a.status !== 'Selesai' ? `<button class="btn sm" data-done="${a.id}">${icon('check')} Tandai selesai</button> ` : ''}<button class="btn sm ghost" data-ubah="${a.id}">${icon('edit')} Ubah</button> <button class="btn sm ghost danger" data-hapusami="${a.id}">${icon('trash')} Hapus</button>` : ''}</td></tr>`).join('')}

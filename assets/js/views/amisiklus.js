@@ -7,7 +7,7 @@ import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLe
 import { buatPotret } from './arsip.js';
 import { izinHapus, panelPersetujuan } from './persetujuan.js';
 import { DB } from '../db.js';
-import { UNITS, UNIT, SUMBER } from '../seed.js';
+import { UNITS, UNIT, SUMBER, AUDITORS } from '../seed.js';
 import { active, isAkr, sumberTags } from './common.js';
 import { tgl, today, tg, temuanTahun, berjalan, tahunAktif } from './siklus-core.js';
 
@@ -56,7 +56,27 @@ function hitungUlang(g) { let t = g.mulai; g.tahap.forEach(x => { x.mulai = t; t
 async function simpan(s, aksi) {
   const i = S.siklus.findIndex(x => x.id === s.id); if (i >= 0) S.siklus[i] = s; else S.siklus.push(s);
   try { await DB.put('settings', s, semuaSettings()); } catch (e) { toast('Gagal menyimpan siklus: ' + e.message); return false; }
+  await sinkronJadwal(s);
   return true;
+}
+
+/** Jadwal AMI (koleksi ami) diturunkan dari siklus: tiap auditee yang punya auditor mendapat satu baris jadwal; tanggal awal = awal tahap audit lapangan (bisa diubah per jadwal lewat tombol Ubah).
+    Jadwal yang sudah ada tidak dipindah tanggalnya. SPM mengatur semuanya di sini, tidak ada pintu masuk kedua. */
+function isiAuditor(s) {
+  const p = 'AMI-' + String(s.tahun).slice(2);
+  (s.gelombang || []).forEach(g => (g.baris || []).forEach(b => { if (!b.auditor) { const a = S.ami.find(x => x.auditee === b.auditee && String(x.id).startsWith(p)); b.auditor = a ? (a.auditor || []).slice() : []; } }));
+}
+async function sinkronJadwal(s) {
+  const p = 'AMI-' + String(s.tahun).slice(2); isiAuditor(s);
+  for (const g of s.gelombang || []) {
+    const lap = (g.tahap || []).find(t => t.k === 'lap') || g.tahap[g.tahap.length - 1], tgl = lap ? lap.mulai : g.mulai;
+    for (const b of g.baris || []) {
+      const ada = S.ami.find(a => a.auditee === b.auditee && String(a.id).startsWith(p)), aud = b.auditor || [];
+      if (!ada) { if (!aud.length) continue; const n = S.ami.filter(a => String(a.id).startsWith(p)).map(a => +String(a.id).slice(7) || 0); await save('ami', { id: p + '-' + String(Math.max(0, ...n) + 1).padStart(2, '0'), auditee: b.auditee, auditor: aud.slice(), tgl, status: 'Terjadwal' }); continue; }
+      if (ada.status === 'Selesai') continue;
+      if (aud.length !== (ada.auditor || []).length || aud.some((x, i) => x !== ada.auditor[i])) { ada.auditor = aud.slice(); await save('ami', ada); }
+    }
+  }
 }
 
 /** Susun siklus awal dari jadwal AMI yang sudah ada: jadwal berjarak lebih dari 30 hari dipisah menjadi gelombang. */
@@ -67,7 +87,7 @@ function buatDariJadwal(y) {
   if (!grup.length) grup.push([]);
   const mundur = DASAR.slice(0, 3).reduce((n, t) => n + t.hari, 0);
   return { id: 'siklus-' + y, tahun: y, gelombang: grup.map((g, n) => {
-    const w = { id: 'G' + (n + 1), nama: grup.length > 1 ? 'Tahap ' + (n + 1) : 'Siklus ' + y, mulai: g.length ? tambah(g[0].tgl, -mundur) : tambah(today(), 0), tahap: DASAR.map(t => Object.assign({ kunci: false }, t)), baris: g.map(a => ({ auditee: a.auditee, lingkup: { mode: 'semua', ids: [] } })) };
+    const w = { id: 'G' + (n + 1), nama: grup.length > 1 ? 'Tahap ' + (n + 1) : 'Siklus ' + y, mulai: g.length ? tambah(g[0].tgl, -mundur) : tambah(today(), 0), tahap: DASAR.map(t => Object.assign({ kunci: false }, t)), baris: g.map(a => ({ auditee: a.auditee, auditor: (a.auditor || []).slice(), lingkup: { mode: 'semua', ids: [] } })) };
     hitungUlang(w); return w;
   }) };
 }
@@ -101,7 +121,7 @@ function gantt(g, rtmTgl) {
 
 /* ---------- tampilan tab ---------- */
 export function siklusTab(el, ulang) {
-  const y = tahunAktif(), s = siklusTahun(y), spm = adaSPM();
+  const y = tahunAktif(), s = siklusTahun(y), spm = adaSPM(); if (s) isiAuditor(s);
   const rtm = S.rtm.find(r => r.id === 'RTM-' + String(y).slice(2)), rtmTgl = rtm && rtm.tgl ? rtm.tgl : '';
   if (!s) {
     el.innerHTML = `<div class="card empty" style="text-align:center;padding:28px"><h3>Siklus AMI ${y} belum ditetapkan</h3>
@@ -123,7 +143,7 @@ export function siklusTab(el, ulang) {
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Auditee</th><th>Lingkup AMI</th><th>Evaluasi diri</th><th>Sudah diaudit</th><th>Tindakan koreksi</th><th>Penanda</th>${spm ? '<th></th>' : ''}</tr></thead><tbody>
       ${g.baris.map(b => { const k = kemajuan(g, b, y), sebagian = b.lingkup && b.lingkup.mode === 'sebagian'; const lw = [k.tED && 'Evaluasi diri terlambat', k.tLap && 'Audit terlambat', k.tTK && 'Tindakan koreksi terlambat'].filter(Boolean);
         return `<tr><td><b>${b.auditee}</b><div class="muted small">${esc((UNIT[b.auditee] || {}).nama || '')}</div></td>
-          <td>${sebagian ? tg('#8b5cf6', 'Sebagian') : tg('#10b981', 'Semua')} <b>${k.n}</b> dari ${k.semuaAktif} indikator</td>
+          <td>${sebagian ? tg('#8b5cf6', 'Sebagian') : tg('#10b981', 'Semua')} <b>${k.n}</b> dari ${k.semuaAktif} indikator<div class="small muted" style="margin-top:3px">Auditor: ${(b.auditor || []).length ? (b.auditor || []).map(id => esc((AUDITORS.find(a => a.id === id) || {}).nama || id)).join(', ') : '<span style="color:#f0616d">belum dipilih</span>'}</div></td>
           <td style="min-width:120px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:120px">${bar(k.aud, k.n, '#8b5cf6')}</td>
           <td style="min-width:120px">${k.tm ? bar(k.cl, k.tm, '#10b981') : '<span class="muted small">belum ada temuan</span>'}</td>
           <td>${lw.length ? lw.map(x => tg('#f0616d', x)).join(' ') : '<span class="muted small">sesuai jadwal</span>'}</td>
@@ -189,6 +209,7 @@ function dialogLingkup(s, gi, unit, ulang) {
   const sumberAda = SUMBER.filter(x => inds.some(i => (i.sumber || []).includes(x.id)));
   openDrawer(`<div class="card-h"><h3>Lingkup AMI · ${unit}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
     <div class="card">
+    <div class="field" style="margin-bottom:12px"><label>Auditor yang mengaudit ${esc(unit)} (satu atau lebih; boleh juga mengaudit auditee lain)</label><div id="aAud" style="display:flex;gap:6px 14px;flex-wrap:wrap">${AUDITORS.filter(a => a.aktif !== false).map(a => `<label class="small" style="${a.home === unit ? 'opacity:.45' : ''}"><input type="checkbox" value="${a.id}" ${a.home === unit ? 'disabled' : ''} ${(b.auditor || []).includes(a.id) ? 'checked' : ''}> ${esc(a.nama)} <span class="muted">(${esc(a.home)})</span></label>`).join('') || '<span class="muted small">Belum ada auditor aktif (menu Pengguna & Peran).</span>'}</div><div class="muted small" style="margin-top:4px">Auditor tidak bisa memilih unit asalnya sendiri. Jadwal AMI dibuat otomatis dari pilihan ini.</div></div>
     <div id="pil"><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" data-semua="1">${icon('check')} Centang semua</button><button class="btn danger" data-semua="0">${icon('close')} Kosongkan semua</button></div><div class="small muted" style="margin-bottom:6px">Atau pilih menurut penyaring: tiap penyaring mengganti pilihan sebelumnya. Tambah atau kurangi dengan centang manual.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${sumberAda.map(x => `<button class="btn sm ghost" data-sb="${x.id}">${x.id}</button>`).join('')}
       ${['IKU', 'IKT', 'IK'].map(j => `<button class="btn sm ghost" data-jn="${j}">${j}</button>`).join('')}<button class="btn sm ghost" data-akr="1">Berkorelasi akreditasi</button><button class="btn sm ghost" data-akr="0">Audit internal saja</button></div>
@@ -204,6 +225,7 @@ function dialogLingkup(s, gi, unit, ulang) {
     d.querySelectorAll('[data-akr]').forEach(x => x.onclick = () => tandai(i => isAkr(i) === (x.dataset.akr === '1')));
     d.querySelectorAll('[data-semua]').forEach(x => x.onclick = () => { if (x.dataset.semua === '1') inds.forEach(i => pilih.add(i.id)); else pilih.clear(); segar(); });
     d.querySelector('#lS').onclick = async () => {
+      b.auditor = Array.from(d.querySelectorAll('#aAud input:checked')).map(c => c.value);
       b.lingkup = pilih.size === inds.length ? { mode: 'semua', ids: [] } : { mode: 'sebagian', ids: Array.from(pilih) };
       if (await simpan(s)) { closeDrawer(); toast(`Lingkup ${unit} tersimpan`); ulang(); }
     };
