@@ -270,7 +270,10 @@ function dialogReset(y, ulang) {
       catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap reset tanpa arsip?')) return; }
       for (const i of S.indikator) { let u = false; if (c('rED') && i.ed) { delete i.ed; u = true; } if (c('rAM') && i.ami) { delete i.ami; u = true; } if (u) await save('indikator', i); }
       if (c('rJ')) { for (const a of jadwal) await remove('ami', a.id); S.siklus = (S.siklus || []).filter(x => x.tahun !== y); try { await DB.del('settings', 'siklus-' + y, semuaSettings()); } catch (e) { /* abaikan */ } }
-      if (c('rK')) { const rt = S.rtl.filter(r => String((r.sumberRTL || '')).includes(String(y))); for (const r of rt) await remove('rtl', r.id); }
+      if (c('rK')) {
+        const rt = S.rtl.filter(r => { const m = String(r.sumberRTL || '').match(/\d{4}/); return (m ? +m[0] : berjalan()) === y; }); for (const r of rt) await remove('rtl', r.id);
+        const dp = S.ppepp.find(x => x.tahun === y); if (dp && (dp.temuan || []).length) { dp.temuan = []; await save('ppepp', dp); }
+      }
       await addLog(`Reset kegiatan AMI ${y}. Alasan: ${al}`);
       closeDrawer(); toast('Kegiatan AMI ' + y + ' direset'); ulang();
     };
