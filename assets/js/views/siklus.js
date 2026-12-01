@@ -39,7 +39,7 @@ function amiLive(el, ulang) {
   const add = el.querySelector('#addAmi');
   if (add) add.onclick = () => openDrawer(`<div class="card-h"><h3>Jadwal AMI baru</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
     <div class="card"><div class="grid g2" style="gap:12px"><div class="field"><label>Auditee</label><select class="inp" id="aU">${UNITS.map(u => `<option>${u.id}</option>`).join('')}</select></div><div class="field"><label>Tanggal</label><input class="inp" type="date" id="aT" value="${S.settings.tahun + 1}-02-10"></div>
-    <div class="field span2"><label>Auditor (unit asal berbeda)</label><div id="aA" style="display:flex;gap:10px;flex-wrap:wrap">${AUDITORS.map(a => `<label class="small"><input type="checkbox" value="${a.id}" data-home="${a.home}"> ${a.nama} (${a.home})</label>`).join('')}</div></div></div>
+    <div class="field span2"><label>Auditor (unit asal berbeda)</label><div id="aA" style="display:flex;gap:10px;flex-wrap:wrap">${AUDITORS.filter(a => a.aktif !== false).map(a => `<label class="small"><input type="checkbox" value="${a.id}" data-home="${a.home}"> ${a.nama} (${a.home})</label>`).join('')}</div></div></div>
     <button class="btn pri" id="aS" style="margin-top:12px">${icon('check')} Simpan</button></div>`, d => {
     d.querySelector('#aS').onclick = async () => {
       const u = d.querySelector('#aU').value; const sel = Array.from(d.querySelectorAll('#aA input:checked'));

@@ -29,7 +29,7 @@ export default function penggunaView(el) {
   <div class="card" style="margin-top:18px">
     <div class="card-h"><span class="ico-badge" style="--c:#6366f1">${icon('users')}</span><div><h3>Pengguna khusus SIMANTAP</h3><div class="sub">Pimpinan, Auditor, dan Unit. Email harus sama dengan email akun masuk.</div></div><div class="sp"></div><button class="btn pri" id="u-add">${icon('plus')} Tambah pengguna</button></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Unit</th><th>Unit asal auditor</th></tr></thead><tbody>
-    ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}"><td><b>${esc(u.email)}</b></td><td>${esc(u.nama || '')}</td><td>${(u.peran || []).map(k => tag(namaPeran(k, u))).join(' ')}</td><td>${esc(u.unit || '')}</td><td>${esc(u.home || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Belum ada pengguna khusus SIMANTAP.</td></tr>'}
+    ${rows.map(u => `<tr class="click" data-u="${esc(u.id)}"><td><b>${esc(u.email)}</b></td><td>${esc(u.nama || '')}</td><td>${(u.peran || []).map(k => tag(namaPeran(k, u))).join(' ')}${(u.peran || []).includes('auditor') && u.aktif === false ? ' <span class="tag" style="--c:#94a3b8">nonaktif</span>' : ''}</td><td>${esc(u.unit || '')}</td><td>${esc(u.home || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Belum ada pengguna khusus SIMANTAP.</td></tr>'}
     </tbody></table></div>
   </div>
   <div class="card" style="margin-top:18px"><div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('check')}</span><div><h3>Hak akses per peran</h3><div class="sub">Pengesahan, pengaturan jadwal, dan pengisian dipisahkan</div></div></div>
@@ -48,6 +48,7 @@ export default function penggunaView(el) {
       <div class="field"><label>Peran (boleh lebih dari satu)</label><div style="display:grid;gap:6px">${daftar.map(k => `<label class="small"><input type="checkbox" name="u-p" value="${k}" ${lama.includes(k) ? 'checked' : ''}> <b>${ROLES[k].nama}</b> · ${ROLES[k].ket}</label>`).join('')}</div></div>
       <div class="field"><label>Unit (untuk peran Unit)</label><select class="inp" id="u-u"><option value="">-</option>${UNITS.map(x => `<option value="${x.id}" ${u.unit === x.id ? 'selected' : ''}>${x.id} · ${esc(x.nama)}</option>`).join('')}</select></div>
       <div class="field"><label>Unit asal (untuk peran Auditor; tidak boleh mengaudit unit ini)</label><select class="inp" id="u-h"><option value="">-</option>${UNITS.map(x => `<option ${u.home === x.id ? 'selected' : ''}>${x.id}</option>`).join('')}</select></div>
+      <label class="small"><input type="checkbox" id="u-a" ${u.aktif === false ? '' : 'checked'}> <b>Auditor aktif</b> · hanya auditor aktif yang bisa dipilih SPM saat menjadwalkan AMI. Penugasan ke auditee dilakukan di menu Audit Mutu Internal, bukan di sini.</label>
       <div class="muted small">SPM, Prodi, Kasubbag AK, dan Wakil Direktur I tidak didaftarkan di sini, melainkan di KUREKAM.</div>
       <button class="btn pri" id="u-s">${icon('check')} Simpan</button>
       ${baru ? '' : `<button class="btn" id="u-d" style="color:#b42335">${icon('trash')} Hapus pengguna</button>`}
@@ -66,7 +67,7 @@ export default function penggunaView(el) {
         if (peran.includes('auditor') && !home) return toast('Pilih unit asal untuk peran Auditor');
         if (sembunyi(email)) return toast('Email sudah terdaftar');
         if (baru && S.pengguna.some(x => x.id === email)) return toast('Email sudah terdaftar');
-        await save('pengguna', { id: email, email, nama: d.querySelector('#u-n').value.trim(), peran, unit: unit || '', home: home || '' }, (baru ? 'Menambah' : 'Mengubah') + ' pengguna ' + email);
+        await save('pengguna', { id: email, email, nama: d.querySelector('#u-n').value.trim(), peran, unit: unit || '', home: home || '', aktif: d.querySelector('#u-a').checked }, (baru ? 'Menambah' : 'Mengubah') + ' pengguna ' + email);
         closeDrawer(); toast('Pengguna tersimpan'); penggunaView(el);
       };
       const dl = d.querySelector('#u-d');

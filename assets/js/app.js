@@ -104,7 +104,7 @@ export function terapkanPeran() {
   ctx.tersedia = Object.keys(ROLES).filter(k => k !== 'tamu'); ctx.tetap = false; ctx.bootstrap = false; ctx.me = null; ctx.unitPer = null; ctx.sumber = '';
   if (!ctx.tersedia.includes(ctx.role)) { ctx.role = 'pimpinan'; saveCtx(); }
   S.pengguna.filter(p => (p.peran || []).includes('auditor')).forEach(p => {
-    if (!AUDITORS.some(a => a.id === p.id)) AUDITORS.push({ id: p.id, nama: p.nama || p.email, home: p.home || '' });
+    if (!AUDITORS.some(a => a.id === p.id)) AUDITORS.push({ id: p.id, nama: p.nama || p.email, home: p.home || '', aktif: p.aktif !== false });
   });
   if (!DB.user || !DB.user.email) { selaraskanUnit(); return; }
   const em = DB.user.email.toLowerCase();
