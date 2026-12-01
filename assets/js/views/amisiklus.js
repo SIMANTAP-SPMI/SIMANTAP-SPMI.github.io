@@ -3,7 +3,8 @@
    Data: dokumen "siklus-<tahun>" di koleksi settings (aturan Firestore settings: baca anggota, tulis SPM), sehingga tidak perlu koleksi baru.
    Bentuk dokumen: { id, tahun, gelombang: [{ id, nama, mulai, tahap: [{ k, nama, pj, mulai, hari, kunci }], baris: [{ auditee, lingkup: { mode: 'semua'|'sebagian', ids: [] } }] }] }.
    Tanpa dokumen siklus, semua indikator aktif ikut AMI (perilaku lama). */
-import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel } from '../app.js';
+import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, addLog } from '../app.js';
+import { buatPotret } from './arsip.js';
 import { DB } from '../db.js';
 import { UNITS, UNIT, SUMBER } from '../seed.js';
 import { active, isAkr, sumberTags } from './common.js';
@@ -123,7 +124,7 @@ export function siklusTab(el, ulang) {
           <td style="min-width:120px">${bar(k.ed, k.n, '#0ea5e9')}</td><td style="min-width:120px">${bar(k.aud, k.n, '#8b5cf6')}</td>
           <td style="min-width:120px">${k.tm ? bar(k.cl, k.tm, '#10b981') : '<span class="muted small">belum ada temuan</span>'}</td>
           <td>${lw.length ? lw.map(x => tg('#f0616d', x)).join(' ') : '<span class="muted small">sesuai jadwal</span>'}</td>
-          ${spm ? `<td><button class="btn sm" data-ling="${gi}|${b.auditee}">${icon('target')} Atur lingkup</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="7" class="empty">Belum ada auditee di tahap ini.${spm ? ' Tambahkan lewat tombol Auditee.' : ''}</td></tr>`}
+          ${spm ? `<td><button class="btn sm" data-ling="${gi}|${b.auditee}">${icon('target')} Atur lingkup</button> <button class="btn sm ghost danger" data-kos="${b.auditee}" title="Hapus isian evaluasi diri dan hasil audit">${icon('trash')} Hapus isian</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="7" class="empty">Belum ada auditee di tahap ini.${spm ? ' Tambahkan lewat tombol Auditee.' : ''}</td></tr>`}
       </tbody></table></div></div>`; }).join('')}
   ${spm ? `<button class="btn" id="gel">${icon('plus')} Tambah gelombang</button>` : ''}
   <div class="muted small" style="margin-top:10px">Indikator di luar lingkup tetap dipantau bulanan, tetapi tidak wajib evaluasi diri dan tidak diaudit pada siklus ini.</div>`;
@@ -131,6 +132,7 @@ export function siklusTab(el, ulang) {
   el.querySelectorAll('[data-tgl]').forEach(b => b.onclick = () => dialogTanggal(s, +b.dataset.tgl, ulang));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => dialogHapus(s, +b.dataset.del, ulang));
   el.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => dialogAuditee(s, +b.dataset.aud, ulang));
+  el.querySelectorAll('[data-kos]').forEach(b => b.onclick = () => dialogKosongkan(b.dataset.kos, y, ulang));
   el.querySelectorAll('[data-ling]').forEach(b => { const [gi, u] = b.dataset.ling.split('|'); b.onclick = () => dialogLingkup(s, +gi, u, ulang); });
   const gel = el.querySelector('#gel');
   if (gel) gel.onclick = async () => { const nx = Math.max(0, ...s.gelombang.map(x => +String(x.id).replace(/\D/g, '') || 0)) + 1; const w = { id: 'G' + nx, nama: 'Tahap ' + nx, mulai: today(), tahap: DASAR.map(t => Object.assign({ kunci: false }, t)), baris: [] }; hitungUlang(w); s.gelombang.push(w); if (await simpan(s)) { toast('Gelombang ditambahkan'); ulang(); } };
@@ -213,6 +215,28 @@ function dialogHapus(s, gi, ulang) {
       if (tujuan) g.baris.forEach(b => tujuan.baris.push(b));
       s.gelombang = s.gelombang.filter(x => x !== g);
       if (await simpan(s)) { closeDrawer(); toast(`${g.nama} dihapus` + (tujuan ? `; auditee dipindah ke ${tujuan.nama}` : '')); ulang(); }
+    };
+  });
+}
+
+/** Hapus isian evaluasi diri dan hasil audit satu auditee (mis. data contoh). Arsip dibuat dulu; alasan wajib; tercatat di log. */
+function dialogKosongkan(unit, y, ulang) {
+  const inds = S.indikator.filter(i => i.unit === unit), nED = inds.filter(i => i.ed).length, nAmi = inds.filter(i => i.ami).length;
+  openDrawer(`<div class="card-h"><h3>Hapus isian · ${esc(unit)}</h3><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
+    <div class="card"><div class="small" style="margin-bottom:10px">Isian yang ada: <b>${nED}</b> evaluasi diri dan <b>${nAmi}</b> hasil audit pada indikator ${esc(unit)}. Capaian bulanan, bukti, dan tindakan koreksi tidak ikut terhapus.</div>
+    <label class="small" style="display:block"><input type="checkbox" id="kED" checked> Hapus evaluasi diri</label><label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="kAM" checked> Hapus hasil audit</label>
+    <div class="field" style="margin-top:12px"><label>Alasan (wajib)</label><input class="inp" id="kAl" placeholder="Mis. data contoh, dimulai dari kosong"></div>
+    <div class="muted small" style="margin:8px 0">Sebelum menghapus, aplikasi membuat arsip otomatis (menu Arsip Tahun) agar isian lama masih bisa dilihat.</div>
+    <button class="btn pri" id="kS" style="background:#f0616d">${icon('trash')} Hapus isian</button></div>`, d => {
+    d.querySelector('#kS').onclick = async () => {
+      const alasan = d.querySelector('#kAl').value.trim(), dED = d.querySelector('#kED').checked, dAM = d.querySelector('#kAM').checked;
+      if (alasan.length < 5) return toast('Alasan wajib diisi');
+      if (!dED && !dAM) return toast('Pilih yang akan dihapus');
+      try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum hapus isian ' + unit, id: `A${y}-hapus-${unit}-${Date.now().toString(36)}` }); }
+      catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap hapus tanpa arsip?')) return; }
+      for (const i of inds) { let ubah = false; if (dED && i.ed) { delete i.ed; ubah = true; } if (dAM && i.ami) { delete i.ami; ubah = true; } if (ubah) await save('indikator', i); }
+      await addLog(`Hapus isian ${unit}: ${dED ? nED + ' evaluasi diri ' : ''}${dAM ? nAmi + ' hasil audit' : ''}. Alasan: ${alasan}`);
+      closeDrawer(); toast('Isian ' + unit + ' dihapus'); ulang();
     };
   });
 }
