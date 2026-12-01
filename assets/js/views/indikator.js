@@ -98,6 +98,7 @@ export function detail(id, after) {
         <div class="grid g2" style="gap:10px">
           <div class="field"><label>Temuan</label><select class="inp" id="amT" ${canAudit ? '' : 'disabled'}>${['Terlampaui', 'Sesuai', 'Observasi', 'KTS Minor', 'KTS Mayor'].map(t => `<option ${ami.temuan === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
           <div class="field"><label>Skor akhir auditor (1–4)</label><select class="inp" id="amS" ${canAudit ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${ami.akhir === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+          <div class="field span2"><label>Tenggat perbaikan indikator ini (bila ada temuan)</label><input class="inp" type="date" id="amD" value="${esc(ami.tenggat || (rtls.find(r => r.status !== 'Terverifikasi') || {}).tenggat || tenggatTK(i.unit) || '')}" ${canAudit ? '' : 'disabled'} style="width:auto"><div class="muted small">Tiap indikator dapat memiliki tenggat berbeda. Kosong = akhir tahap Tindakan koreksi pada siklus.</div></div>
           <div class="field span2"><label>Uraian</label><textarea class="inp" id="amU" rows="2" ${canAudit ? '' : 'disabled'}>${esc(ami.uraian || '')}</textarea></div>
         </div>
         <div class="note">Auditor: ${esc((AUDITORS.find(a => a.id === ami.auditor) || {}).nama || '–')} · ${ami.tgl || ''}</div>
@@ -140,10 +141,11 @@ export function detail(id, after) {
       done('Capaian & evaluasi diri tersimpan');
     });
     on('#saveAmi', async () => {
-      i.ami = { akhir: +d.querySelector('#amS').value, temuan: d.querySelector('#amT').value, uraian: d.querySelector('#amU').value, auditor: ctx.role === 'auditor' ? ctx.auditor : (i.ami || {}).auditor || 'AU01', tgl: new Date().toISOString().slice(0, 10) };
+      i.ami = { akhir: +d.querySelector('#amS').value, temuan: d.querySelector('#amT').value, uraian: d.querySelector('#amU').value, auditor: ctx.role === 'auditor' ? ctx.auditor : (i.ami || {}).auditor || 'AU01', tgl: new Date().toISOString().slice(0, 10), tenggat: d.querySelector('#amD').value || '' };
+      for (const r of S.rtl.filter(x => x.ind === i.id && x.status !== 'Terverifikasi')) if (i.ami.tenggat && r.tenggat !== i.ami.tenggat) { r.tenggat = i.ami.tenggat; await save('rtl', r, `Tenggat ${r.id} ditetapkan ${i.ami.tenggat}`); }
       if (['Observasi', 'KTS Minor', 'KTS Mayor'].includes(i.ami.temuan) && !S.rtl.some(r => r.ind === i.id && r.status !== 'Terverifikasi')) {
         const n = S.rtl.length + 1;
-        await save('rtl', { id: 'RTL' + String(n).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3), ind: i.id, unit: i.unit, sumberRTL: 'AMI ' + S.settings.tahun, temuan: i.ami.temuan, tindakan: 'Menyusun rencana perbaikan dengan PIC dan tenggat.', pic: 'Ka. ' + i.unit, tenggat: tenggatTK(i.unit) || `${S.settings.tahun}-12-31`, status: 'Terbuka' });
+        await save('rtl', { id: 'RTL' + String(n).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3), ind: i.id, unit: i.unit, sumberRTL: 'AMI ' + S.settings.tahun, temuan: i.ami.temuan, tindakan: 'Menyusun rencana perbaikan dengan PIC dan tenggat.', pic: 'Ka. ' + i.unit, tenggat: i.ami.tenggat || tenggatTK(i.unit) || `${S.settings.tahun}-12-31`, status: 'Terbuka' });
       }
       await save('indikator', i, `Hasil AMI ${i.kode}: ${i.ami.temuan}`);
       done('Hasil audit tersimpan' + (['Observasi', 'KTS Minor', 'KTS Mayor'].includes(i.ami.temuan) ? ' · tindakan koreksi dibuat otomatis' : ''));
