@@ -44,6 +44,8 @@ export function dalamLingkup(i, y = berjalan()) {
   if (!b || !b.lingkup || b.lingkup.mode !== 'sebagian') return true;
   return (b.lingkup.ids || []).includes(i.id);
 }
+/** Tenggat bawaan tindakan koreksi = akhir tahap 'Tindakan koreksi unit dan verifikasi' pada siklus unit (diatur SPM), atau null bila belum ada. */
+export function tenggatTK(unit, y = berjalan()) { const g = gelombangUnit(unit, y), t = g && g.tahap.find(x => x.k === 'tk'); return t ? selesai(t) : null; }
 export const lingkupUnit = (unit, y = berjalan()) => active().filter(i => i.unit === unit && dalamLingkup(i, y));
 
 /** Isian terkunci bila SPM mengunci tahap itu dan batasnya lewat. 'ed' = evaluasi diri auditee, 'lap' = audit lapangan auditor. SPM tidak pernah terkunci. */

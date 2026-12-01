@@ -5,7 +5,7 @@ import { LAM, IABEE } from '../config.js';
 import { BLN, BULAN, fmt, skorDariRasio } from '../scoring.js';
 import { active, indStat, stBadge, sumberTags, fmtV, targetTxt, summary, isAkr, akrTag } from './common.js';
 import { remove, eAuditee } from '../app.js';
-import { dalamLingkup, terkunci, gelombangUnit } from './amisiklus.js';
+import { dalamLingkup, terkunci, gelombangUnit, tenggatTK } from './amisiklus.js';
 
 const F = { q: '', sumber: 'ALL', unit: 'ALL', jenis: 'ALL', status: 'ALL', akr: 'ALL', ami: null };
 
@@ -143,7 +143,7 @@ export function detail(id, after) {
       i.ami = { akhir: +d.querySelector('#amS').value, temuan: d.querySelector('#amT').value, uraian: d.querySelector('#amU').value, auditor: ctx.role === 'auditor' ? ctx.auditor : (i.ami || {}).auditor || 'AU01', tgl: new Date().toISOString().slice(0, 10) };
       if (['Observasi', 'KTS Minor', 'KTS Mayor'].includes(i.ami.temuan) && !S.rtl.some(r => r.ind === i.id && r.status !== 'Terverifikasi')) {
         const n = S.rtl.length + 1;
-        await save('rtl', { id: 'RTL' + String(n).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3), ind: i.id, unit: i.unit, sumberRTL: 'AMI ' + S.settings.tahun, temuan: i.ami.temuan, tindakan: 'Menyusun rencana perbaikan dengan PIC dan tenggat.', pic: 'Ka. ' + i.unit, tenggat: `${S.settings.tahun}-12-31`, status: 'Terbuka' });
+        await save('rtl', { id: 'RTL' + String(n).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3), ind: i.id, unit: i.unit, sumberRTL: 'AMI ' + S.settings.tahun, temuan: i.ami.temuan, tindakan: 'Menyusun rencana perbaikan dengan PIC dan tenggat.', pic: 'Ka. ' + i.unit, tenggat: tenggatTK(i.unit) || `${S.settings.tahun}-12-31`, status: 'Terbuka' });
       }
       await save('indikator', i, `Hasil AMI ${i.kode}: ${i.ami.temuan}`);
       done('Hasil audit tersimpan' + (['Observasi', 'KTS Minor', 'KTS Mayor'].includes(i.ami.temuan) ? ' · tindakan koreksi dibuat otomatis' : ''));

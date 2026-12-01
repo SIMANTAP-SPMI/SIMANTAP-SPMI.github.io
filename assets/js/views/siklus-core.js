@@ -43,14 +43,14 @@ export const riskDoc = () => S.ppepp.find(d => d.id === 'risiko') || { id: 'risi
 const tahunDari = (r) => { const m = String(r.sumberRTL || '').match(/\d{4}/); return m ? +m[0] : berjalan(); };
 
 function dariPpepp(t, doc) {
-  return { src: 'ppepp', kind: 'temuan', raw: t, doc, id: t.id, tahun: t.tahun, unit: t.unit, standar: t.standar, uraian: t.uraian, kategori: t.kategori, akar: t.akar, tindakan: t.tindakan, pic: t.pic, tglTemuan: t.tglTemuan, tenggat: t.tenggat, tglSelesai: t.tglSelesai, status: t.status, tanggapanAuditee: t.tanggapanAuditee || '', tanggapanAuditor: t.tanggapanAuditor || '', perpanjang: t.perpanjang || [], riwayat: t.riwayat || [], berulangDari: t.berulangDari || null, auditor: t.auditor || [], sumber: 'AMI ' + t.tahun };
+  return { src: 'ppepp', kind: 'temuan', raw: t, doc, id: t.id, tahun: t.tahun, unit: t.unit, standar: t.standar, uraian: t.uraian, kategori: t.kategori, akar: t.akar, tindakan: t.tindakan, pic: t.pic, tglTemuan: t.tglTemuan, tenggat: t.tenggat, tglSelesai: t.tglSelesai, status: t.status, bukti: t.bukti || [], tanggapanAuditee: t.tanggapanAuditee || '', tanggapanAuditor: t.tanggapanAuditor || '', perpanjang: t.perpanjang || [], riwayat: t.riwayat || [], berulangDari: t.berulangDari || null, auditor: t.auditor || [], sumber: 'AMI ' + t.tahun };
 }
 function dariLegacy(r) {
   const ind = S.indikator.find(i => i.id === r.ind) || {}, y = tahunDari(r);
   const a = S.ami.find(x => x.auditee === r.unit && x.id.startsWith('AMI-' + String(y).slice(2)));
   return { src: 'legacy', kind: 'temuan', raw: r, id: r.id, tahun: y, unit: r.unit, standar: ind.kode ? `${ind.kode} · ${ind.std || ''}`.replace(/ · $/, '') : (r.led ? 'LED IABEE aitem ' + r.led : ''), ind: r.ind,
     uraian: r.ringkas || (ind.teks ? `${ind.teks}. ${(ind.ami && ind.ami.uraian) || ''}` : r.tindakan), kategori: r.temuan, akar: r.akar || '', tindakan: r.tindakan, pic: r.pic, tglTemuan: (a && a.tgl) || '', tenggat: r.tenggat, tglSelesai: r.tglSelesai || null,
-    status: STA_DARI[r.status] || 'Open', tanggapanAuditee: r.tanggapanAuditee || '', tanggapanAuditor: r.tanggapanAuditor || '', perpanjang: r.perpanjang || [], riwayat: r.riwayat || [], berulangDari: r.berulangDari || null, auditor: a ? a.auditor : [], sumber: r.sumberRTL || 'AMI ' + y };
+    status: STA_DARI[r.status] || 'Open', bukti: r.bukti || [], tanggapanAuditee: r.tanggapanAuditee || '', tanggapanAuditor: r.tanggapanAuditor || '', perpanjang: r.perpanjang || [], riwayat: r.riwayat || [], berulangDari: r.berulangDari || null, auditor: a ? a.auditor : [], sumber: r.sumberRTL || 'AMI ' + y };
 }
 export function temuanTahun(y) {
   const d = docTahun(y), a = d ? (d.temuan || []).map(t => dariPpepp(t, d)) : [];
@@ -115,7 +115,7 @@ export async function tulis(n, patch, aksi) {
   }
   const r = n.raw, p = Object.assign({}, patch);
   if ('status' in p) r.status = { 'Open': 'Terbuka', 'Proses': 'Proses', 'Menunggu verifikasi': 'Selesai', 'Close': 'Terverifikasi', 'Tidak efektif': 'Proses' }[p.status] || p.status;
-  ['tglSelesai', 'tanggapanAuditee', 'tanggapanAuditor', 'tenggat', 'perpanjang'].forEach(k => { if (k in p) r[k] = p[k]; });
+  ['tglSelesai', 'tanggapanAuditee', 'tanggapanAuditor', 'tenggat', 'perpanjang', 'bukti'].forEach(k => { if (k in p) r[k] = p[k]; });
   r.riwayat = (r.riwayat || []).concat([riw]);
   const ind = S.indikator.find(i => i.id === r.ind);
   if (ind && 'status' in p) {
@@ -169,10 +169,18 @@ export function drawerTemuan(id, ulang) {
     ${t.perpanjang.map(p => `<div class="small muted" style="margin-top:4px">Perpanjangan ke ${tgl(p.ke)}: ${esc(p.alasan)}</div>`).join('')}
     ${t.ind ? `<button class="btn sm ghost" id="t-ind" style="margin-top:8px">${icon('eye')} Lihat indikator</button>` : ''}
   </div>
+  <div class="card" style="margin-top:12px"><h4 style="margin:0 0 6px">Tenggat perbaikan</h4>
+    <div class="small">Tenggat saat ini: <b>${tgl(t.tenggat)}</b>. ${aA ? 'Auditor atau SPM dapat menetapkan tenggatnya di sini; auditee hanya dapat mengajukan perpanjangan.' : 'Ditetapkan auditor atau SPM.'}</div>
+    ${aA && t.status !== 'Close' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><input class="inp" type="date" id="t-tg" value="${t.tenggat || ''}" style="width:auto"><button class="btn sm" id="t-tg-s">${icon('calendar')} Tetapkan tenggat</button></div>` : ''}
+  </div>
+  <div class="card" style="margin-top:12px"><h4 style="margin:0 0 6px">Bukti tindakan koreksi (${t.bukti.length})</h4>
+    <div class="small">${t.bukti.map((b, i) => `<div style="margin-bottom:4px">${icon('folder')} ${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.nama)}</a>` : esc(b.nama)} <span class="muted">· ${esc(b.oleh || '')} · ${tgl(b.tgl)}</span>${aE && t.status !== 'Close' ? ` <a href="#" data-hb="${i}" style="color:#f0616d">hapus</a>` : ''}</div>`).join('') || '<span class="muted">Belum ada bukti. Lampirkan tautan Google Drive atau nama berkas bukti perbaikan.</span>'}</div>
+    ${aE && t.status !== 'Close' ? `<div class="grid g2" style="gap:8px;margin-top:8px"><div class="field"><label>Nama bukti</label><input class="inp" id="bk-n" placeholder="Mis. SK revisi kurikulum"></div><div class="field"><label>Tautan Drive (opsional)</label><input class="inp" id="bk-u" placeholder="https://drive.google.com/..."></div></div><button class="btn sm" id="bk-s" style="margin-top:6px">${icon('upload')} Tambah bukti</button>` : ''}
+  </div>
   <div class="card" style="margin-top:12px"><h4 style="margin:0 0 6px">Tanggapan auditee</h4>
-    <textarea class="inp" id="t-ae" rows="3" ${aE ? '' : 'disabled'}>${esc(t.tanggapanAuditee)}</textarea>
+    <textarea class="inp" id="t-ae" rows="5" ${aE ? '' : 'disabled'}>${esc(t.tanggapanAuditee)}</textarea>
     <h4 style="margin:10px 0 6px">Tanggapan auditor</h4>
-    <textarea class="inp" id="t-au" rows="3" ${aA ? '' : 'disabled'}>${esc(t.tanggapanAuditor)}</textarea>
+    <textarea class="inp" id="t-au" rows="5" ${aA ? '' : 'disabled'}>${esc(t.tanggapanAuditor)}</textarea>
     ${aE || aA ? `<button class="btn sm" id="t-simpan" style="margin-top:8px">${icon('check')} Simpan tanggapan</button>` : '<div class="muted small" style="margin-top:6px">Hanya auditee unit ini, auditor, dan SPM yang dapat mengisi tanggapan.</div>'}
   </div>
   <div class="card" style="margin-top:12px"><h4 style="margin:0 0 8px">Tindak lanjut</h4>
@@ -190,7 +198,10 @@ export function drawerTemuan(id, ulang) {
     b('#t-ind', () => { closeDrawer(); detail(t.ind, ulang); });
     b('#t-simpan', () => { const p = {}; if (aE) p.tanggapanAuditee = d.querySelector('#t-ae').value.trim(); if (aA) p.tanggapanAuditor = d.querySelector('#t-au').value.trim(); selesai(p, 'Tanggapan disimpan', 'Tanggapan tersimpan'); });
     b('#t-mulai', () => selesai({ status: 'Proses' }, 'Perbaikan dimulai', 'Status: Proses'));
-    b('#t-lapor', () => selesai({ status: 'Menunggu verifikasi', tglSelesai: today() }, 'Perbaikan dilaporkan selesai', 'Menunggu verifikasi auditor'));
+    b('#t-tg-s', () => { const v = d.querySelector('#t-tg').value; if (!v) return toast('Pilih tanggal'); selesai({ tenggat: v }, 'Tenggat ditetapkan ' + v, 'Tenggat ditetapkan'); });
+    b('#bk-s', () => { const n = d.querySelector('#bk-n').value.trim(), u = d.querySelector('#bk-u').value.trim(); if (!n) return toast('Isi nama bukti'); if (u && !/^https?:\/\//i.test(u)) return toast('Tautan harus diawali https://'); selesai({ bukti: t.bukti.concat([{ nama: n, url: u, oleh: userName(), tgl: today() }]) }, 'Bukti ditambahkan: ' + n, 'Bukti ditambahkan'); });
+    d.querySelectorAll('[data-hb]').forEach(a => a.onclick = (e) => { e.preventDefault(); selesai({ bukti: t.bukti.filter((_, i) => i !== +a.dataset.hb) }, 'Bukti dihapus', 'Bukti dihapus'); });
+    b('#t-lapor', () => { if (!t.bukti.length) return toast('Tambahkan minimal satu bukti (tautan Drive atau nama berkas) sebelum melapor selesai'); selesai({ status: 'Menunggu verifikasi', tglSelesai: today() }, 'Perbaikan dilaporkan selesai', 'Menunggu verifikasi auditor'); });
     b('#t-close', () => selesai({ status: 'Close' }, 'Diverifikasi auditor: Close', 'Temuan ditutup'));
     b('#t-tidak', () => selesai({ status: 'Tidak efektif', tglSelesai: null }, 'Diverifikasi auditor: tidak efektif, perbaikan diulang', 'Dikembalikan ke auditee'));
     b('#t-perp', () => {
