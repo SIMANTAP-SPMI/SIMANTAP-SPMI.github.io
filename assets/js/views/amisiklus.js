@@ -5,6 +5,7 @@
    Tanpa dokumen siklus, semua indikator aktif ikut AMI (perilaku lama). */
 import { S, ctx, icon, esc, toast, openDrawer, closeDrawer, semuaSettings, spmLevel, save, remove, addLog } from '../app.js';
 import { buatPotret } from './arsip.js';
+import { izinHapus, panelPersetujuan } from './persetujuan.js';
 import { DB } from '../db.js';
 import { UNITS, UNIT, SUMBER } from '../seed.js';
 import { active, isAkr, sumberTags } from './common.js';
@@ -111,7 +112,7 @@ export function siklusTab(el, ulang) {
     const b = el.querySelector('#buat'); if (b) b.onclick = async () => { if (await simpan(buatDariJadwal(y))) { toast('Siklus disusun dari jadwal AMI; atur tanggal dan lingkup sesuai kebutuhan'); ulang(); } };
     return;
   }
-  el.innerHTML = `<div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
+  el.innerHTML = `<div id="pst"></div><div class="card" style="padding:10px 14px;margin-bottom:14px"><div style="float:right">${spm && y === berjalan() ? `<button class="btn sm ghost danger" id="rstAmi">${icon('trash')} Reset kegiatan AMI ${y}</button>` : ''}</div><div class="small">${spm ? 'SPM menentukan tanggal, lingkup, dan penguncian. ' : 'Tanggal dan lingkup ditetapkan SPM; Anda dapat melihatnya. '}Urutan satu siklus: lingkup dan jadwal, evaluasi diri, pemeriksaan dokumen, audit lapangan, Berita Acara, <b>tindakan koreksi unit</b>, lalu <b>RTM</b> (menerima hasil AMI sebagai masukan) yang memutuskan <b>RTL institusi</b>.</div></div>
   ${s.gelombang.map((g, gi) => {
     const dobel = g.baris.length;
     return `<div class="card" style="margin-bottom:16px">
@@ -134,6 +135,7 @@ export function siklusTab(el, ulang) {
   el.querySelectorAll('[data-tgl]').forEach(b => b.onclick = () => dialogTanggal(s, +b.dataset.tgl, ulang));
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => dialogHapus(s, +b.dataset.del, ulang));
   el.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => dialogAuditee(s, +b.dataset.aud, ulang));
+  panelPersetujuan(el.querySelector('#pst'), ulang);
   const rs2 = el.querySelector('#rstAmi'); if (rs2) rs2.onclick = () => dialogReset(y, ulang);
   el.querySelectorAll('[data-kos]').forEach(b => b.onclick = () => dialogKosongkan(b.dataset.kos, y, ulang));
   el.querySelectorAll('[data-ling]').forEach(b => { const [gi, u] = b.dataset.ling.split('|'); b.onclick = () => dialogLingkup(s, +gi, u, ulang); });
@@ -172,6 +174,8 @@ function dialogAuditee(s, gi, ulang) {
     d.querySelector('#aNol').onclick = () => kotak().forEach(c => { c.checked = false; });
     d.querySelector('#aS').onclick = async () => {
       const pilih = kotak().filter(c => c.checked).map(c => c.dataset.u), lama = new Map(s.gelombang.flatMap(x => x.baris.map(b => [b.auditee, b])));
+      const keluar = g.baris.map(b => b.auditee).filter(u => !pilih.includes(u) && !s.gelombang.some(x => x !== g && x.baris.some(b => b.auditee === u)) && S.indikator.some(i => i.unit === u && (i.ed || i.ami)));
+      if (keluar.length && !(await izinHapus('keluar-siklus', keluar.join(','), s.tahun, 'Mengeluarkan ' + keluar.join(', ') + ' dari ' + g.nama))) { closeDrawer(); return ulang(); }
       s.gelombang.forEach(x => { x.baris = x.baris.filter(b => !pilih.includes(b.auditee)); });
       g.baris = pilih.map(u => lama.get(u) || { auditee: u, lingkup: { mode: 'semua', ids: [] } });
       if (await simpan(s)) { closeDrawer(); toast(`${pilih.length} auditee tersimpan di ${g.nama}`); ulang(); }
@@ -215,6 +219,7 @@ function dialogHapus(s, gi, ulang) {
     <button class="btn pri" id="hS" style="margin-top:12px">${icon('check')} Hapus gelombang</button></div>`, d => {
     d.querySelector('#hS').onclick = async () => {
       const t = d.querySelector('#hT'), tujuan = t && t.value ? s.gelombang.find(x => x.id === t.value) : null;
+      if (g.baris.length && !tujuan && !(await izinHapus('hapus-gelombang', g.id, s.tahun, 'Menghapus ' + g.nama + ' beserta auditee: ' + g.baris.map(b => b.auditee).join(', ')))) { closeDrawer(); return ulang(); }
       if (tujuan) g.baris.forEach(b => tujuan.baris.push(b));
       s.gelombang = s.gelombang.filter(x => x !== g);
       if (await simpan(s)) { closeDrawer(); toast(`${g.nama} dihapus` + (tujuan ? `; auditee dipindah ke ${tujuan.nama}` : '')); ulang(); }
@@ -235,6 +240,7 @@ function dialogKosongkan(unit, y, ulang) {
       const alasan = d.querySelector('#kAl').value.trim(), dED = d.querySelector('#kED').checked, dAM = d.querySelector('#kAM').checked;
       if (alasan.length < 5) return toast('Alasan wajib diisi');
       if (!dED && !dAM) return toast('Pilih yang akan dihapus');
+      if (gelombangUnit(unit, y) && !(await izinHapus('hapus-isian', unit, y, alasan))) { closeDrawer(); return ulang(); }
       try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum hapus isian ' + unit, id: `A${y}-hapus-${unit}-${Date.now().toString(36)}` }); }
       catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap hapus tanpa arsip?')) return; }
       for (const i of inds) { let ubah = false; if (dED && i.ed) { delete i.ed; ubah = true; } if (dAM && i.ami) { delete i.ami; ubah = true; } if (ubah) await save('indikator', i); }
@@ -256,6 +262,7 @@ function dialogReset(y, ulang) {
     d.querySelector('#rS').onclick = async () => {
       const al = d.querySelector('#rAl').value.trim(), c = (id) => d.querySelector('#' + id).checked;
       if (al.length < 5) return toast('Alasan wajib diisi');
+      if ((jadwal.length || siklusTahun(y)) && !(await izinHapus('reset-ami', 'semua auditee', y, al))) { closeDrawer(); return ulang(); }
       try { await buatPotret({ tahun: y, jenis: 'otomatis', pemicu: 'sebelum reset kegiatan AMI', id: `A${y}-reset-${Date.now().toString(36)}` }); }
       catch (e) { if (!confirm('Arsip pengaman gagal dibuat (' + (e.code === 'permission-denied' ? 'aturan Firestore koleksi arsip belum ditambahkan' : e.message) + '). Tetap reset tanpa arsip?')) return; }
       for (const i of S.indikator) { let u = false; if (c('rED') && i.ed) { delete i.ed; u = true; } if (c('rAM') && i.ami) { delete i.ami; u = true; } if (u) await save('indikator', i); }
