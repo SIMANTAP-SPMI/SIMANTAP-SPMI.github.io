@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Aplikasi utama: state, peran, router, dan utilitas bersama. */
+/* SIMANTAP · Aplikasi utama: state, peran, router, dan utilitas bersama. */
 import { APP, APP_LAIN } from './config.js';
 import { DB } from './db.js';
 import { buildSeed, UNITS, UNIT, ROLES, AUDITORS } from './seed.js';
@@ -315,7 +315,7 @@ function renderTop(route) {
   const so = $('#simOn'); if (so) so.onclick = () => { if (!confirm('Mulai Mode Simulasi?\n\nSemua perubahan (jadwal, hapus, isian, dan lain-lain) hanya ada di peramban ini dan TIDAK tersimpan ke data asli. Pengguna lain tidak melihatnya. Untuk keluar dan membuang semuanya, klik Keluar simulasi atau muat ulang halaman.')) return; DB.mulaiSimulasi(); document.body.classList.add('simulasi'); route_(); toast('Mode simulasi aktif: data asli aman'); };
   const sf = $('#simOff'); if (sf) sf.onclick = () => { DB.keluarSimulasi(); location.reload(); };
   const sb = $('#sandiBtn'); if (sb) sb.onclick = formSandi;
-  const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { if (!confirm('Keluar dari SIMANTAP 2.0?')) return; await DB.logout(); location.reload(); };
+  const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { if (!confirm('Keluar dari SIMANTAP?')) return; await DB.logout(); location.reload(); };
   const rs = $('#roleSel'); if (rs) rs.onchange = e => { if (!ctx.tersedia.includes(e.target.value)) return; ctx.role = e.target.value; selaraskanUnit(); saveCtx(); route_(); };
   const us = $('#unitSel'); if (us) us.onchange = e => { ctx.unit = e.target.value; saveCtx(); route_(); };
   const as = $('#audSel'); if (as) as.onchange = e => { ctx.auditor = e.target.value; saveCtx(); route_(); };
@@ -372,7 +372,7 @@ function loginForm() {
   return new Promise(resolve => {
     const v = $('#view');
     v.innerHTML = `<div class="card" style="max-width:440px;margin:40px auto">
-      <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('db')}</span><div><h3>Masuk ke SIMANTAP 2.0</h3><div class="sub">Akun sama dengan KUREKAM. Peran SPM, Prodi, dan Kasubbag AK otomatis mengikuti daftar pengguna KUREKAM.</div></div></div>
+      <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('db')}</span><div><h3>Masuk ke SIMANTAP</h3><div class="sub">Akun sama dengan KUREKAM. Peran SPM, Prodi, dan Kasubbag AK otomatis mengikuti daftar pengguna KUREKAM.</div></div></div>
       <form id="lgn" style="display:grid;gap:10px;margin-top:12px">
         <input class="inp" id="lg-e" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" autocomplete="username" required>
         ${kolomSandi('lg-p', 'Kata sandi')}

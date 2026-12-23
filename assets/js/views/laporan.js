@@ -10,7 +10,7 @@ const JENIS = [['capaian', 'Capaian Indikator'], ['ami', 'Hasil AMI'], ['rtl', '
 const audName = id => (AUDITORS.find(a => a.id === id) || {}).nama || id;
 
 function kop(judul, meta) {
-  return `<div class="kop"><img src="assets/img/logo-esdm.png" alt="ESDM"><div class="t"><b>KEMENTERIAN ENERGI DAN SUMBER DAYA MINERAL</b><b>POLITEKNIK ENERGI DAN MINERAL AKAMIGAS</b><span>Satuan Penjaminan Mutu · SIMANTAP 2.0</span></div><img src="assets/img/logo-pem-akamigas.png" alt="PEM Akamigas"></div>
+  return `<div class="kop"><img src="assets/img/logo-esdm.png" alt="ESDM"><div class="t"><b>KEMENTERIAN ENERGI DAN SUMBER DAYA MINERAL</b><b>POLITEKNIK ENERGI DAN MINERAL AKAMIGAS</b><span>Satuan Penjaminan Mutu · SIMANTAP</span></div><img src="assets/img/logo-pem-akamigas.png" alt="PEM Akamigas"></div>
   <h2>${judul}</h2><div class="meta">${meta}</div>`;
 }
 const ttd = (a, b) => `<div class="ttd"><div><span>${a}</span><span>( ............................................ )</span></div><div><span>${b}</span><span>( ............................................ )</span></div></div>`;

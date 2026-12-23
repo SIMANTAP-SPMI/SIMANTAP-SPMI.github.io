@@ -132,7 +132,7 @@ function bukaBerkas(p, fmt) {
     LED_AITEM.forEach(it => { const a = dataAitem(d, it.no); st.push([String(it.no), it.id.slice(0, 120), ST[a.status].n, String(pctCek(a, it)), a.nilai || '', a.catatan || '', a.pj || pjDefault(it), a.tenggat || '']); });
     unduh(`LED_IABEE_${p.id}_${tgl}.xlsx`, xlsx([{ nama: 'LED', lebar: [12, 14, 16, 12, 60, 70, 45], baris }, { nama: 'Status', lebar: [6, 60, 16, 14, 12, 40, 24, 14], baris: st }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   } else {
-    const b = [{ t: 'h1', v: `Laporan Evaluasi Diri (LED) IABEE - Program Studi ${p.nama}` }, { t: 'cat', v: `Draf dari SIMANTAP 2.0, diunduh ${tglID(tgl)}. Salin isi ke templat LED resmi IABEE yang diunduh dari akun Program Representative.` }];
+    const b = [{ t: 'h1', v: `Laporan Evaluasi Diri (LED) IABEE - Program Studi ${p.nama}` }, { t: 'cat', v: `Draf dari SIMANTAP, diunduh ${tglID(tgl)}. Salin isi ke templat LED resmi IABEE yang diunduh dari akun Program Representative.` }];
     let kk = '', ks = '', ss = '';
     LED_AITEM.forEach(it => {
       if (String(it.k) !== kk) { kk = String(it.k); b.push({ t: 'h2', v: `Kriteria ${kk}. ${LED_KRITERIA[kk]}` }); }

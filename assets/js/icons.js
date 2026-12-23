@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Ikon duotone kustom (soft fill + garis membulat).
+/* SIMANTAP · Ikon duotone kustom (soft fill + garis membulat).
    Setiap ikon: lapisan "blob" lembut (warna aksen, transparan) + garis utama. */
 const P = {
   logout: ['M4 4h9v16H4z', 'M14 12h7M18 8l4 4-4 4M13 4H4v16h9'],

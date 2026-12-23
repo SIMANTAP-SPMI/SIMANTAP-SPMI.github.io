@@ -1,5 +1,5 @@
 /* ============================================================
-   SIMANTAP 2.0 · Konfigurasi
+   SIMANTAP · Konfigurasi
    ------------------------------------------------------------
    1) FIREBASE: isi objek di bawah dengan konfigurasi Web App dari
       Firebase Console (Project settings → General → Your apps).
@@ -21,7 +21,7 @@ export const FIREBASE_CONFIG = {
 };
 
 export const APP = {
-  nama: "SIMANTAP 2.0",
+  nama: "SIMANTAP",
   sub: "Sistem Penjaminan Mutu Internal & Simulasi Akreditasi",
   institusi: "PEM Akamigas · BPSDM KESDM",
   tahun: 2026,

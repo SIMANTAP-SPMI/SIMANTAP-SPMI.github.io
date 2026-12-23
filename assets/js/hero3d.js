@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Hero 3D (Three.js): kristal mutu di pusat, orbit 5 tahap PPEPP,
+/* SIMANTAP · Hero 3D (Three.js): kristal mutu di pusat, orbit 5 tahap PPEPP,
    dan cincin batang capaian prodi. Ringan, berhenti saat tab tersembunyi. */
 import * as THREE from '../vendor/three.module.min.js';
 

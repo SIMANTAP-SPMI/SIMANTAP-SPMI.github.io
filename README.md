@@ -1,4 +1,4 @@
-# SIMANTAP 2.0 · SPMI & Simulasi Akreditasi PEM Akamigas
+# SIMANTAP · SPMI & Simulasi Akreditasi PEM Akamigas
 
 Website Sistem Penjaminan Mutu Internal (SPMI) berbasis siklus **PPEPP** untuk PEM Akamigas (BPSDM KESDM):
 penetapan indikator, monitoring capaian bulanan, Audit Mutu Internal (AMI), Rencana Tindak Lanjut (RTL),

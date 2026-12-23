@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Lapisan database
+/* SIMANTAP · Lapisan database
    - Mode "firebase": Cloud Firestore (dimuat dari CDN gstatic bila konfigurasi diisi
      di config.js atau di halaman Pengaturan).
    - Mode "local": localStorage peramban (fallback, untuk demo/offline).

@@ -59,7 +59,7 @@ export default function beranda(el) {
       <div class="hero-logos"><img src="assets/img/logo-pem-akamigas.png" alt="PEM Akamigas"><i></i><img src="assets/img/logo-esdm.png" alt="Kementerian ESDM"></div><br>
       <span class="eyebrow">${icon('spark')} SPMI Digital · Siklus PPEPP · ${BULAN[m]} ${S.settings.tahun}</span>
       <h2>Mutu yang terukur,<br>akreditasi yang terencana.</h2>
-      <p>SIMANTAP 2.0 menautkan RSB, target BLU, dan Kontrak Kinerja Kepala Badan dengan IKU/IKT, standar SPMI, serta instrumen LAM Teknik 2025 dan IABEE, lalu mensimulasikan dampaknya terhadap status akreditasi.</p>
+      <p>SIMANTAP menautkan RSB, target BLU, dan Kontrak Kinerja Kepala Badan dengan IKU/IKT, standar SPMI, serta instrumen LAM Teknik 2025 dan IABEE, lalu mensimulasikan dampaknya terhadap status akreditasi.</p>
       <a class="btn pri" href="#/simulasi">${icon('sim')} Buka simulasi skenario</a>
       <a class="btn ghost" href="#/dashboard">${icon('dash')} Dashboard pimpinan</a>
       <div class="hstats">

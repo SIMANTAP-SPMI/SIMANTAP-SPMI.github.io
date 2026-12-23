@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Data acuan & data awal (ILUSTRATIF, kalibrasi dengan dokumen resmi PEM Akamigas).
+/* SIMANTAP · Data acuan & data awal (ILUSTRATIF, kalibrasi dengan dokumen resmi PEM Akamigas).
    Sumber kebijakan indikator:
    RSB   = Rencana Strategis Bisnis BLU PEM Akamigas
    BLU   = Target kinerja BLU (Perjanjian Kinerja BLU)
@@ -359,6 +359,6 @@ export function buildSeed() {
     { id: 'RTM-25', judul: 'RTM Tahunan 2025', tgl: '2026-02-24', status: 'Selesai', pimpinan: 'Direktur PEM Akamigas', keputusan: ['Menetapkan target IKU/IKT 2026 selaras RSB & Kokin', 'Meningkatkan standar luaran riset prodi TI', 'Menetapkan pilot IABEE: TP & TI'] },
   ];
   const settings = [{ id: 'app', bulan: partial, tahun: TAHUN, jenjang: Object.fromEntries(PRODI.map(p => [p.id, 'STr'])), seedVersi: 6 }];
-  const log = [{ id: 'LO' + Date.now(), t: new Date().toISOString(), user: 'Sistem', aksi: 'Inisialisasi data ilustratif SIMANTAP 2.0' }];
+  const log = [{ id: 'LO' + Date.now(), t: new Date().toISOString(), user: 'Sistem', aksi: 'Inisialisasi data ilustratif SIMANTAP' }];
   return { indikator: inds, ami, rtl, rtm, dokumen: docs, log, settings };
 }

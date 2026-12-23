@@ -1,4 +1,4 @@
-/* Pengguna dan peran SIMANTAP 2.0.
+/* Pengguna dan peran SIMANTAP.
    Aturan: data diisi satu kali di aplikasi pemiliknya. SPM, Prodi (Tim Kurikulum Prodi), Kasubbag AK, dan Wakil Direktur I didaftarkan di KUREKAM
    dan dibaca otomatis di sini. Menu ini hanya untuk akun khusus SIMANTAP: Pimpinan, Auditor, dan Unit. */
 import { S, ctx, icon, esc, save, remove, toast, openDrawer, closeDrawer, peranDariKurekam, spmLevel, eDeveloper, eEmailDeveloper } from '../app.js';

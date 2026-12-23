@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Pembungkus ECharts: tema lembut, auto-resize, animasi saat terlihat. */
+/* SIMANTAP · Pembungkus ECharts: tema lembut, auto-resize, animasi saat terlihat. */
 const live = new Set();
 export const PAL = ['#10b981', '#0ea5e9', '#8b5cf6', '#f5a524', '#f0616d', '#14b8a6', '#6366f1', '#f472b6'];
 const FONT = "'Plus Jakarta Sans', system-ui, sans-serif";

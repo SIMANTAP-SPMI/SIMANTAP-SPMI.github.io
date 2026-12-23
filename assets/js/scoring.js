@@ -1,4 +1,4 @@
-/* SIMANTAP 2.0 · Mesin skor: capaian → skor butir → Nilai Akreditasi (LAM Teknik 2025)
+/* SIMANTAP · Mesin skor: capaian → skor butir → Nilai Akreditasi (LAM Teknik 2025)
    + status & syarat perlu, keputusan IABEE (A/C/W/D), dan proyeksi skenario. */
 import { LAM, IABEE, SKEMA_CAPAIAN } from './config.js';
 import { DTPS_PROJ, TAHUN } from './seed.js';
