@@ -14,6 +14,12 @@ const FB_VER = '10.12.2';
 
 let mode = 'local', fs = null, auth = null, lastError = null, user = null;
 
+/* Akun simulasi pimpinan (Kepala Badan): nama pengguna tetap, bukan akun Firebase. Hanya membuka data contoh di memori peramban,
+   tidak pernah tersambung ke Firestore, dan tidak menampilkan menu pengguna atau basis data. Sandi disimpan sebagai sidik. */
+const SIM_AKUN = { nama: 'kaban', sidik: '7167aad3ee5d4d5542a2f000a206d5b411a34c6e7320ce0eb817561df44d7989' };
+const SIM_AKUN_KEY = 'simantap_akun_simulasi';
+let akunSim = false;
+
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -48,6 +54,20 @@ export const DB = {
   get user() { return user; },
   /** true bila basis data bersama aktif tetapi pengguna belum masuk. */
   get needLogin() { return mode === 'firebase' && !user; },
+
+  /** Akun simulasi: true bila nama pengguna dan sandi cocok; data contoh dibuka di memori saja. */
+  get akunSimulasi() { return akunSim; },
+  async masukSimulasi(nama, sandi) {
+    if (String(nama || '').trim().toLowerCase() !== SIM_AKUN.nama) return false;
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SIM_AKUN.nama + ':' + String(sandi || '').trim().toLowerCase()));
+    if (Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('') !== SIM_AKUN.sidik) throw Object.assign(new Error('Sandi akun simulasi tidak cocok'), { code: 'auth/wrong-password' });
+    try { sessionStorage.setItem(SIM_AKUN_KEY, '1'); } catch (e) { /* abaikan */ }
+    this.bukaSimulasi(); return true;
+  },
+  /** Halaman dimuat ulang pada tab yang sama: tetap di akun simulasi (data contoh dimulai dari awal). */
+  lanjutSimulasi() { let ada = false; try { ada = sessionStorage.getItem(SIM_AKUN_KEY) === '1'; } catch (e) { /* abaikan */ } if (ada) this.bukaSimulasi(); return ada; },
+  bukaSimulasi() { akunSim = true; mode = 'local'; user = null; this.mulaiSimulasi(); },
+  keluarSimulasi() { try { sessionStorage.removeItem(SIM_AKUN_KEY); } catch (e) { /* abaikan */ } },
 
   async login(email, pass) {
     email = String(email || '').trim().toLowerCase();
@@ -92,6 +112,7 @@ export const DB = {
 
   async loadAll() {
     const out = {};
+    if (akunSim) { COLLECTIONS.forEach(c => { out[c] = []; }); return out; } // selalu mulai dari data contoh
     if (mode === 'firebase') {
       for (const c of COLLECTIONS) {
         try { const snap = await fs.collection(c).get(); out[c] = snap.docs.map(d => d.data()); }
@@ -116,7 +137,7 @@ export const DB = {
   },
 
   /* Dokumen sesuka hati di koleksi yang tidak dimuat saat start (arsip): disimpan, dibaca, didaftar, dan dihapus per dokumen. */
-  _lsBaca(col) { try { return JSON.parse(localStorage.getItem(LS_PREFIX + col) || '[]'); } catch (e) { return []; } },
+  _lsBaca(col) { if (akunSim) return []; try { return JSON.parse(localStorage.getItem(LS_PREFIX + col) || '[]'); } catch (e) { return []; } },
   async simpanDok(col, doc) {
     if (this.sim) return this._ovSet(col, doc.id, JSON.parse(JSON.stringify(doc)));
     if (mode === 'firebase') { await fs.collection(col).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); return; }

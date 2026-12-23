@@ -99,6 +99,7 @@ export function peranDariKurekam(ku) {
 }
 
 /* Peran dari daftar pengguna (mode masuk). Mode demo tetap memakai penukar peran bebas. */
+const PERAN_SIMULASI = ['pimpinan', 'wadir1', 'prodi', 'kasubbag', 'unit', 'auditor']; // akun simulasi: tanpa SPM dan Developer (menu pengelolaan)
 export function terapkanPeran() {
   // Mode demo (tanpa akun): semua peran bisa diperagakan, tetapi menu pengelolaan (Pengguna & Peran, Pengaturan) tidak ditampilkan.
   ctx.tersedia = Object.keys(ROLES).filter(k => k !== 'tamu'); ctx.tetap = false; ctx.bootstrap = false; ctx.me = null; ctx.unitPer = null; ctx.sumber = '';
@@ -106,6 +107,7 @@ export function terapkanPeran() {
   S.pengguna.filter(p => (p.peran || []).includes('auditor')).forEach(p => {
     if (!AUDITORS.some(a => a.id === p.id)) AUDITORS.push({ id: p.id, nama: p.nama || p.email, home: p.home || '', aktif: p.aktif !== false });
   });
+  if (DB.akunSimulasi) { ctx.tersedia = Object.keys(ROLES).filter(k => PERAN_SIMULASI.includes(k)); if (!ctx.tersedia.includes(ctx.role) || !ctx.simMulai) ctx.role = 'pimpinan'; ctx.simMulai = true; }
   if (!DB.user || !DB.user.email) { selaraskanUnit(); return; }
   const em = DB.user.email.toLowerCase();
   const me = S.pengguna.find(p => (p.email || '').toLowerCase() === em);
@@ -311,7 +313,7 @@ function renderTop(route) {
     ${DB.user ? `<button class="btn" id="logoutBtn" title="Keluar dari ${esc(DB.user.email || '')}">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
   const so = $('#simOn'); if (so) so.onclick = () => { if (!confirm('Mulai Mode Simulasi?\n\nSemua perubahan (jadwal, hapus, isian, dan lain-lain) hanya ada di peramban ini dan TIDAK tersimpan ke data asli. Pengguna lain tidak melihatnya. Untuk keluar dan membuang semuanya, klik Keluar simulasi atau muat ulang halaman.')) return; DB.mulaiSimulasi(); document.body.classList.add('simulasi'); route_(); toast('Mode simulasi aktif: data asli aman'); };
-  const sf = $('#simOff'); if (sf) sf.onclick = () => location.reload();
+  const sf = $('#simOff'); if (sf) sf.onclick = () => { DB.keluarSimulasi(); location.reload(); };
   const sb = $('#sandiBtn'); if (sb) sb.onclick = formSandi;
   const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { if (!confirm('Keluar dari SIMANTAP 2.0?')) return; await DB.logout(); location.reload(); };
   const rs = $('#roleSel'); if (rs) rs.onchange = e => { if (!ctx.tersedia.includes(e.target.value)) return; ctx.role = e.target.value; selaraskanUnit(); saveCtx(); route_(); };
@@ -328,6 +330,7 @@ export function route_() {
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   view.innerHTML = APP.dataIlustratif ? `<div class="ribbon">${icon('info')} Data dosen, publikasi, waktu tunggu, dan kesesuaian bidang kerja lima prodi dikalibrasi dengan SK LAM Teknik, LKPS terverifikasi asesor, dan Kepegawaian 2026. Indikator unit dan proses masih contoh sampai diisi data resmi (RSB, PK BLU, Kokin, PDDikti).</div>` : '';
   if (ctx.role === 'tamu' && DB.user) view.insertAdjacentHTML('afterbegin', `<div class="ribbon">${icon('info')} Akun ${esc(DB.user.email || '')} ${ctx.sumber === 'kur-saja' ? 'terdaftar di KUREKAM, tetapi perannya (misalnya Dosen) tidak punya tugas di SIMANTAP' : 'belum terdaftar'}, sehingga hanya bisa melihat. SPM, Prodi, Kasubbag AK, dan Wakil Direktur I didaftarkan di KUREKAM (menu Data induk). Pimpinan, Auditor, dan Unit didaftarkan SPM di menu Pengguna & Peran. Hubungi SPM.</div>`);
+  if (DB.akunSimulasi) view.insertAdjacentHTML('afterbegin', `<div class="ribbon info">${icon('info')} <span><b>Akun simulasi pimpinan.</b> Data yang tampil hanya untuk mencoba aplikasi: sebagian dikalibrasi dari data prodi, sebagian contoh, dan bukan data kerja terkini. Peran dapat diganti di kanan atas. Perubahan tidak disimpan dan hilang saat halaman dimuat ulang.</span></div>`);
   const holder = document.createElement('div'); view.appendChild(holder);
   try { r.v(holder); } catch (e) { console.error(e); holder.innerHTML = `<div class="card empty">Terjadi kesalahan saat memuat halaman: ${esc(e.message)}</div>`; }
   tilt(view);
@@ -371,7 +374,7 @@ function loginForm() {
     v.innerHTML = `<div class="card" style="max-width:440px;margin:40px auto">
       <div class="card-h"><span class="ico-badge" style="--c:#0ea5e9">${icon('db')}</span><div><h3>Masuk ke SIMANTAP 2.0</h3><div class="sub">Akun sama dengan KUREKAM. Peran SPM, Prodi, dan Kasubbag AK otomatis mengikuti daftar pengguna KUREKAM.</div></div></div>
       <form id="lgn" style="display:grid;gap:10px;margin-top:12px">
-        <input class="inp" id="lg-e" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" autocomplete="username" required>
+        <input class="inp" id="lg-e" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" autocomplete="username" required>
         ${kolomSandi('lg-p', 'Kata sandi')}
         <button class="btn pri" type="submit">Masuk</button>
         <div class="muted small" id="lg-msg"></div>
@@ -387,7 +390,7 @@ function loginForm() {
     if (sisa()) tunggu();
     v.querySelector('#lgn').onsubmit = async ev => {
       ev.preventDefault(); if (tombol.disabled) return; tombol.disabled = true; msg('Memeriksa akun...');
-      try { await DB.login(v.querySelector('#lg-e').value.trim().toLowerCase(), v.querySelector('#lg-p').value); resolve(); return; }
+      try { if (await DB.masukSimulasi(v.querySelector('#lg-e').value, v.querySelector('#lg-p').value)) { document.body.classList.add('simulasi'); resolve(); return; } await DB.login(v.querySelector('#lg-e').value.trim().toLowerCase(), v.querySelector('#lg-p').value); resolve(); return; }
       catch (e) {
         if (/too-many-requests/.test(e.code || '')) { try { localStorage.setItem(KUNCI, String(Date.now() + 5 * 60000)); } catch (x) { /* abaikan */ } tunggu(); return; }
         msg(pesanMasuk(e) + (e.code ? ' (' + e.code + ')' : ''));
@@ -412,8 +415,8 @@ async function pindahkanLulusanKeKarier() {
 }
 
 async function boot() {
-  await DB.init(); // mode demo ditutup 24 Nov 2026: akses hanya lewat akun
-  if (DB.needLogin) await loginForm();
+  if (DB.lanjutSimulasi()) document.body.classList.add('simulasi'); else await DB.init(); // mode demo ditutup 24 Nov 2026: akses hanya lewat akun
+  if (!DB.akunSimulasi && DB.needLogin) await loginForm();
   let d = await DB.loadAll();
   const st = settingsApp(d.settings);
   if (!d.indikator.length || !st || (st.seedVersi || 0) < 6) {
@@ -440,7 +443,7 @@ async function boot() {
       try { rk.daftar = []; rk.ilustratif = false; await DB.put('ppepp', rk, S.ppepp); m.risiko = true; await saveSettings(); } catch (e) { /* pengguna tanpa hak tulis: dicoba lagi saat SPM membuka aplikasi */ }
     } }
   if (DB.mode !== 'firebase' && !S.ppepp.length) { for (const a of PPEPP_AWAL) { const c = JSON.parse(JSON.stringify(a)); S.ppepp.push(c); try { await DB.put('ppepp', c, S.ppepp); } catch (e) { /* abaikan */ } } }
-  if (DB.mode !== 'firebase' && !S.lam.length) { for (const a of LAM_AWAL) { const c = JSON.parse(JSON.stringify(a)); S.lam.push(c); try { await DB.put('lam', c, S.lam); } catch (e) { /* abaikan */ } } }
+  if (DB.mode !== 'firebase' && !S.lam.length) { for (const a of LAM_AWAL) { const c = JSON.parse(JSON.stringify(a)); if (DB.akunSimulasi && c.awalDari) c.awalDari = 'dokumen akreditasi terdahulu'; S.lam.push(c); try { await DB.put('lam', c, S.lam); } catch (e) { /* abaikan */ } } }
   S.kurPengguna = await DB.bacaLuar('kur_pengguna');
   await cekDeveloper();
   await pindahkanLulusanKeKarier();
