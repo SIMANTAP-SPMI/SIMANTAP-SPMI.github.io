@@ -307,10 +307,12 @@ function renderTop(route) {
       ${(ctx.role === 'prodi' || ctx.role === 'unit') && !ctx.tetap ? `<select class="inp rl" id="unitSel" aria-label="Unit">${unitOpts}</select>` : ''}
       ${ctx.role === 'auditor' && !ctx.tetap ? `<select class="inp rl" id="audSel" aria-label="Auditor">${audOpts}</select>` : ''}
     </div>
+    ${DB.user && !DB.sim ? `<button class="btn" id="sandiBtn" title="Ganti kata sandi akun ini">${icon('gear')} Ganti sandi</button>` : ''}
     ${DB.user ? `<button class="btn" id="logoutBtn" title="Keluar dari ${esc(DB.user.email || '')}">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
   const so = $('#simOn'); if (so) so.onclick = () => { if (!confirm('Mulai Mode Simulasi?\n\nSemua perubahan (jadwal, hapus, isian, dan lain-lain) hanya ada di peramban ini dan TIDAK tersimpan ke data asli. Pengguna lain tidak melihatnya. Untuk keluar dan membuang semuanya, klik Keluar simulasi atau muat ulang halaman.')) return; DB.mulaiSimulasi(); document.body.classList.add('simulasi'); route_(); toast('Mode simulasi aktif: data asli aman'); };
   const sf = $('#simOff'); if (sf) sf.onclick = () => location.reload();
+  const sb = $('#sandiBtn'); if (sb) sb.onclick = formSandi;
   const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { if (!confirm('Keluar dari SIMANTAP 2.0?')) return; await DB.logout(); location.reload(); };
   const rs = $('#roleSel'); if (rs) rs.onchange = e => { if (!ctx.tersedia.includes(e.target.value)) return; ctx.role = e.target.value; selaraskanUnit(); saveCtx(); route_(); };
   const us = $('#unitSel'); if (us) us.onchange = e => { ctx.unit = e.target.value; saveCtx(); route_(); };
@@ -333,6 +335,22 @@ export function route_() {
 }
 
 const kolomSandi = (id, ph) => `<div style="position:relative"><input class="inp" id="${id}" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${ph}" required autocomplete="current-password" style="width:100%;padding-right:112px"><button type="button" class="btn ghost sm" data-mata="${id}" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">${icon('eye')} Lihat</button></div>`;
+function formSandi() {
+  openDrawer(`<div class="card-h"><div><h3>Ganti kata sandi</h3><div class="sub">${esc(DB.user.email)}. Akun ini sama dengan KUREKAM, jadi kata sandi baru berlaku di kedua aplikasi.</div></div><div class="sp"></div><button class="btn ghost" data-close>Tutup</button></div>
+    <form id="gs" style="display:grid;gap:10px;margin-top:12px">${kolomSandi('gs-l', 'Kata sandi sekarang')}${kolomSandi('gs-b', 'Kata sandi baru, minimal 8 karakter')}${kolomSandi('gs-u', 'Ulangi kata sandi baru')}<div class="muted small" id="gs-msg"></div>
+    <div class="drawer-act"><div class="sp"></div><button type="button" class="btn ghost" data-close>Batal</button><button class="btn pri" type="submit">${icon('check')} Simpan kata sandi</button></div></form>`, (dr) => {
+    pasangMata(dr);
+    dr.querySelector('#gs').onsubmit = async ev => {
+      ev.preventDefault();
+      const l = dr.querySelector('#gs-l').value, b = dr.querySelector('#gs-b').value, u = dr.querySelector('#gs-u').value, msg = dr.querySelector('#gs-msg');
+      if (b.length < 8) { msg.textContent = 'Kata sandi baru minimal 8 karakter.'; return; }
+      if (b !== u) { msg.textContent = 'Ulangan kata sandi baru tidak sama.'; return; }
+      if (b === l) { msg.textContent = 'Kata sandi baru harus berbeda dari yang sekarang.'; return; }
+      try { await DB.gantiSandi(l, b); } catch (e) { msg.textContent = /wrong-password|invalid-credential|invalid-login/.test(e.code || '') ? 'Kata sandi sekarang tidak cocok.' : 'Gagal mengganti: ' + (e.message || e.code); return; }
+      closeDrawer(); toast('Kata sandi berhasil diganti.');
+    };
+  });
+}
 function pasangMata(root) {
   root.querySelectorAll('[data-mata]').forEach(b => b.onclick = () => {
     const i = root.querySelector('#' + b.dataset.mata), buka = i.type === 'password';

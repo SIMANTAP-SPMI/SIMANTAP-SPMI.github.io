@@ -62,6 +62,13 @@ export const DB = {
     return user;
   },
   async resetPassword(email) { await auth.sendPasswordResetEmail(email); },
+  /** Ganti kata sandi akun yang sedang masuk; kata sandi lama diminta ulang bila Firebase mewajibkannya. */
+  async gantiSandi(lama, baru) {
+    try { await user.updatePassword(baru); return; }
+    catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; }
+    await user.reauthenticateWithCredential(window.firebase.auth.EmailAuthProvider.credential(user.email, String(lama)));
+    await user.updatePassword(baru);
+  },
   async logout() { if (auth) await auth.signOut(); user = null; },
   useLocal() { mode = 'local'; },
   /** Membuat akun masuk tanpa mengeluarkan admin yang sedang masuk (aplikasi Firebase kedua). */
