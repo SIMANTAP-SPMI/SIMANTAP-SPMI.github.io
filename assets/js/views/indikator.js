@@ -1,3 +1,4 @@
+import { buktiAsli, buktiBerindeks } from '../buktiasli.js';
 import { S, ctx, icon, esc, can, save, toast, openDrawer, closeDrawer, route_, spmLevel } from '../app.js';
 import { chart, AX, grad } from '../charts.js';
 import { UNITS, UNIT, SUMBER, SUMBERMAP, STANDAR, STD, IKU, IKUMAP, EIS, AUDITORS } from '../seed.js';
@@ -77,7 +78,7 @@ export function detail(id, after) {
   const rtls = S.rtl.filter(r => r.ind === i.id);
   const luar = !dalamLingkup(i), kunciED = terkunci(i, 'ed'), kunciLap = terkunci(i, 'lap');
   const canCap = can('capaian', i) && !kunciED, canAudit = can('audit', i) && !luar && !kunciLap, canPn = spmLevel() || ctx.role === 'pimpinan' || ctx.role === 'wadir1';
-  const bukti = (i.bukti && i.bukti[m]) || [];
+  const bukti = buktiBerindeks(i.bukti && i.bukti[m]);
   const tagsLam = [i.lam && `LAM ${i.lam} · ${(LAM.kriteria.find(k => k.id === i.lam) || {}).nama}`, i.komp && `Komponen ${(LAM.komponen.find(k => k.id === i.komp) || {}).nama}`, i.sp && `Syarat perlu ${i.sp}`, ...(i.iabee || []).map(k => `IABEE ${k}`), i.kurekam && 'Otomatis dari KUREKAM', i.iapt && `IAPT ${i.iapt}`].filter(Boolean);
   openDrawer(`
     <div class="card-h"><span class="ico-badge" style="--c:#14b8a6">${icon('target')}</span><div><div class="muted small">${i.kode} · ${i.jenis} · ${esc(UNIT[i.unit].nama)}</div><h3>${esc(i.teks)}</h3></div><div class="sp"></div><button class="btn ghost" data-close aria-label="Tutup">${icon('close')}</button></div>
@@ -93,7 +94,7 @@ export function detail(id, after) {
           <div class="field"><label>Capaian ${BULAN[m]} (${esc(i.satuan)})</label><input class="inp" id="capIn" type="number" step="any" value="${i.cap[m] ?? ''}" ${canCap ? '' : 'disabled'}></div>
           <div class="field"><label>Skala ED (1–4)</label><select class="inp" id="edSk" ${canCap ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${ed.skala === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           <div class="field span2"><label>Analisis evaluasi diri</label><textarea class="inp" id="edAn" rows="2" ${canCap ? '' : 'disabled'}>${esc(ed.analisis || '')}</textarea></div>
-          <div class="field span2"><label>Bukti (${bukti.length})</label><div class="small">${bukti.map((b, k) => `${icon('folder')} ${tautBukti(b)} ${b.verified ? '<span class="st ok">terverifikasi</span>' : '<span class="st near">menunggu</span>'}${canCap && !b.verified ? ` <button type="button" class="btn ghost sm" data-hapus-bk="${k}" aria-label="Hapus bukti">Hapus</button>` : ''}`).join('<br>') || '<span class="muted">Belum ada bukti bulan ini</span>'}</div>
+          <div class="field span2"><label>Bukti (${bukti.length})</label><div class="small">${bukti.map((b) => `${icon('folder')} ${tautBukti(b)} ${b.verified ? '<span class="st ok">terverifikasi</span>' : '<span class="st near">menunggu</span>'}${canCap && !b.verified ? ` <button type="button" class="btn ghost sm" data-hapus-bk="${b.k}" aria-label="Hapus bukti">Hapus</button>` : ''}`).join('<br>') || '<span class="muted">Belum ada bukti bulan ini</span>'}</div>
           ${canCap ? `<input class="inp" id="bkIn" placeholder="Tempel tautan Drive bukti (https://...) atau nama berkas" style="margin-top:6px"><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button type="button" class="btn sm" id="addBk">${icon('upload')} Tambah bukti</button><span class="muted small">Atur akses tautan Drive: Siapa saja yang memiliki link dapat melihat, agar auditor dapat membukanya.</span></div>` : ''}</div>
         </div>
         ${canCap ? `<button class="btn pri sm" id="saveCap" style="margin-top:10px">${icon('upload')} Simpan capaian & ED</button>` : `<div class="note" style="margin-top:6px">${kunciED ? 'Isian evaluasi diri dikunci SPM setelah batas tahap. Hubungi SPM bila perlu membuka. ' : ''}Pengisian oleh auditee ${i.unit} (masuk sebagai pengisi unit ${i.unit}: Prodi, Unit, atau Kasubbag AK).</div>`}`)}
@@ -104,7 +105,7 @@ export function detail(id, after) {
           <div class="field span2"><label>Tenggat perbaikan indikator ini (bila ada temuan)</label><input class="inp" type="date" id="amD" value="${esc(ami.tenggat || (rtls.find(r => r.status !== 'Terverifikasi') || {}).tenggat || tenggatTK(i.unit) || '')}" ${canAudit ? '' : 'disabled'} style="width:auto"><div class="muted small">Tiap indikator dapat memiliki tenggat berbeda. Kosong = akhir tahap Tindakan koreksi pada siklus.</div></div>
           <div class="field span2"><label>Uraian</label><textarea class="inp" id="amU" rows="2" ${canAudit ? '' : 'disabled'}>${esc(ami.uraian || '')}</textarea></div>
         </div>
-        <div class="field" style="margin-top:10px"><label>Bukti dari auditee bulan ${BULAN[m]} (${bukti.length})</label><div class="small">${bukti.map((b, k) => `${icon('folder')} ${tautBukti(b)} ${b.verified ? '<span class="st ok">terverifikasi</span>' : '<span class="st near">menunggu</span>'}${canAudit ? ` <button type="button" class="btn ghost sm" data-ver-bk="${k}">${b.verified ? 'Batalkan verifikasi' : 'Verifikasi'}</button>` : ''}`).join('<br>') || '<span class="muted">Auditee belum mengunggah bukti bulan ini.</span>'}</div></div>
+        <div class="field" style="margin-top:10px"><label>Bukti dari auditee bulan ${BULAN[m]} (${bukti.length})</label><div class="small">${bukti.map((b) => `${icon('folder')} ${tautBukti(b)} ${b.verified ? '<span class="st ok">terverifikasi</span>' : '<span class="st near">menunggu</span>'}${canAudit ? ` <button type="button" class="btn ghost sm" data-ver-bk="${b.k}">${b.verified ? 'Batalkan verifikasi' : 'Verifikasi'}</button>` : ''}`).join('<br>') || '<span class="muted">Auditee belum mengunggah bukti bulan ini.</span>'}</div></div>
         <div class="note">Auditor: ${esc((AUDITORS.find(a => a.id === ami.auditor) || {}).nama || '–')} · ${ami.tgl || ''}</div>
         ${canAudit ? `<button class="btn vio sm" id="saveAmi" style="margin-top:8px">${icon('check')} Simpan hasil audit</button>` : ''}` : `<div class="muted small">${luar ? 'Di luar lingkup AMI siklus ini: tetap dipantau bulanan, tetapi tidak diaudit.' : kunciLap ? 'Tahap audit lapangan sudah dikunci SPM.' : 'Belum diaudit pada siklus ini.'}${!luar && ctx.role === 'auditor' ? ' Auditor tidak boleh mengaudit unit asalnya.' : ''}</div>`)}
       ${step('#f5a524', 'loop', '4 · Pengendalian', `${pg.pelaksanaan ? `<dl class="kv"><dt>Pelaksanaan</dt><dd>${esc(pg.pelaksanaan)}</dd><dt>Efektivitas</dt><dd>${esc(pg.efektivitas)}</dd><dt>Rekomendasi</dt><dd>${esc(pg.rekomendasi)}</dd></dl>` : '<div class="muted small">Tidak ada tindakan koreksi.</div>'}
@@ -131,7 +132,7 @@ export function detail(id, after) {
     const done = async (msg) => { toast(msg); closeDrawer(); after ? after() : route_(); };
     on('#editInd', () => formIndikator(i, after));
     on('#delInd', async () => {
-      if (i.ami || Object.values(i.bukti || {}).some(a => a.some(b => b.verified))) { toast('Indikator sudah diaudit/berbukti terverifikasi: nonaktifkan lewat keputusan Peningkatan, tidak dihapus.'); return; }
+      if (i.ami || Object.values(i.bukti || {}).some(a => buktiAsli(a).some(b => b.verified))) { toast('Indikator sudah diaudit/berbukti terverifikasi: nonaktifkan lewat keputusan Peningkatan, tidak dihapus.'); return; }
       if (!confirm(`Hapus indikator ${i.kode}?`)) return;
       await remove('indikator', i.id, 'Menghapus indikator ' + i.kode); toast('Indikator dihapus'); closeDrawer(); after ? after() : route_();
     });

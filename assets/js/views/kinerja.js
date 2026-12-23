@@ -2,6 +2,7 @@
    Skor hanya menghitung fakta yang tercatat (kelengkapan dan ketepatan waktu terhadap batas tahap pada timeline siklus), bukan penilaian subjektif.
    Komponen yang belum dapat dihitung (misalnya belum ada temuan) dikeluarkan dan bobot sisanya dinormalkan. Rumus ditampilkan di laporan.
    Data indikator hanya tersimpan untuk siklus berjalan, sehingga laporan mencakup jadwal AMI yang ada di koleksi ami. */
+import { buktiAsli } from '../buktiasli.js';
 import { S, ctx, icon, esc } from '../app.js';
 import { AUDITORS, UNIT } from '../seed.js';
 import { gelombangUnit, lingkupUnit, selesai } from './amisiklus.js';
@@ -35,7 +36,7 @@ const batas = (g, k) => { const t = g && g.tahap.find(x => x.k === k); return t 
 export function hitungAuditee(row) {
   const u = row.auditee, y = tahunRow(row), g = gelombangUnit(u, y), ling = g ? lingkupUnit(u, y) : [], n = ling.length;
   const ed = ling.filter(i => i.ed), bED = batas(g, 'ed'), tepatED = bED ? ed.filter(i => i.ed.tgl && i.ed.tgl <= bED).length : null;
-  const bukti = ling.filter(i => Object.values(i.bukti || {}).some(a => a.some(b => b.verified))).length;
+  const bukti = ling.filter(i => Object.values(i.bukti || {}).some(a => buktiAsli(a).some(b => b.verified))).length;
   const dED = jatuhTempo(g, 'ed'), dLap = jatuhTempo(g, 'lap');
   const tm = temuanTahun(y).filter(t => t.unit === u), tmDue = tm.filter(t => t.status === 'Close' || (t.tenggat && t.tenggat <= today())), tepatTK = tmDue.filter(t => t.status === 'Close' && t.tglSelesai && t.tglSelesai <= t.tenggat).length;
   return Object.assign({ unit: u, nama: (UNIT[u] || {}).nama || u }, skorDari([

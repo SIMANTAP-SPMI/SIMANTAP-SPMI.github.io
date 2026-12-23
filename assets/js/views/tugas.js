@@ -1,5 +1,6 @@
 /* Beranda "Tugas saya" untuk auditee (Prodi, Unit, Kasubbag AK) dan Auditor: hanya pekerjaan yang sedang berjalan menurut timeline siklus AMI.
    Tanpa dashboard lengkap; layar lengkap tetap tersedia lewat pengaturan tampilan SPM atau Wakil Direktur I. */
+import { buktiAsli } from '../buktiasli.js';
 import { S, ctx, icon, esc } from '../app.js';
 import { UNIT, AUDITORS, ROLES } from '../seed.js';
 import { BLN } from '../scoring.js';
@@ -39,7 +40,7 @@ function htmlAuditee() {
   const u = ctx.unit, m = S.settings.bulan, g = gelombangUnit(u), a = tahapAktif(g);
   if (!g) return `<div class="card"><div class="card-h"><span class="ico-badge" style="--c:#f5a524">${icon('flag')}</span><div><h3>Tugas saya · ${esc(ROLES[ctx.role].nama)} ${esc(u)}</h3><div class="sub">Siklus AMI ${berjalan()}</div></div></div><div class="empty">AMI belum dijadwalkan oleh SPM untuk ${esc(u)}. Belum ada evaluasi diri atau tindak lanjut yang perlu dikerjakan; Bapak/Ibu akan diberi tahu saat jadwal ditetapkan.</div></div>`;
   const ling = lingkupUnit(u);
-  const belumED = ling.filter(i => !i.ed), tanpaBukti = ling.filter(i => !((i.bukti || {})[m] || []).length);
+  const belumED = ling.filter(i => !i.ed), tanpaBukti = ling.filter(i => !buktiAsli((i.bukti || {})[m]).length);
   const tk = temuanTahun(berjalan()).filter(t => t.unit === u && terbuka(t));
   const deadline = [a && a.t ? selesai(a.t) : '', ...tk.map(t => t.tenggat)].filter(x => x && x >= today()).sort()[0];
   const k = a && a.t.k;

@@ -286,7 +286,7 @@ export function buildSeed() {
     if (ind.cum) for (let m = 1; m < 12; m++) if (cap[m] != null && cap[m - 1] != null && cap[m] < cap[m - 1]) cap[m] = cap[m - 1];
     ind.cap = cap;
     ind.bukti = {};
-    for (let m = 0; m <= partial; m++) if (cap[m] != null && R() > 0.25) ind.bukti[m] = [{ nama: `Bukti_${ind.unit}_${BLN[m]}${TAHUN}.pdf`, verified: m < 8 }];
+    /* Bukti contoh tidak dibuat: bukti hanya berisi tautan atau berkas yang benar-benar diunggah pengguna. */
     ind.rencana = `Pemantauan bulanan oleh ${UNIT[ind.unit].nama}; evaluasi triwulanan bersama SPM.`;
     ind.catatan = ind.sumber.includes('USULAN') ? 'Usulan IKU/IKT PEM — rumusan dan target dapat diedit atau dihapus oleh SPM.' : ind.sumber.some(s => ['RSB', 'BLU', 'KOKIN'].includes(s)) ? 'Target ilustratif — sesuaikan dengan dokumen RSB/PK BLU/Kokin resmi.' : '';
     delete ind.b; delete ind.dr; delete ind.nz;
