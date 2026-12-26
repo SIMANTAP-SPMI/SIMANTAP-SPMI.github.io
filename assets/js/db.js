@@ -16,7 +16,7 @@ let mode = 'local', fs = null, auth = null, lastError = null, user = null;
 
 /* Akun simulasi pimpinan (Kepala Badan): nama pengguna tetap, bukan akun Firebase. Hanya membuka data contoh di memori peramban,
    tidak pernah tersambung ke Firestore, dan tidak menampilkan menu pengguna atau basis data. Sandi disimpan sebagai sidik. */
-const SIM_AKUN = { nama: 'kaban', sidik: '7167aad3ee5d4d5542a2f000a206d5b411a34c6e7320ce0eb817561df44d7989' };
+const SIM_AKUN = { nama: 'ujicoba', sidik: '8e2c9da7832c61177e1343ee759d24db8eb8f8096ceef5f819c0aa9e108458cb' };
 const SIM_AKUN_KEY = 'simantap_akun_simulasi';
 let akunSim = false;
 
