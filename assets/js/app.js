@@ -1,4 +1,5 @@
 /* SIMANTAP · Aplikasi utama: state, peran, router, dan utilitas bersama. */
+import { lihatSaja } from './lihatsaja.js';
 import { APP, APP_LAIN } from './config.js';
 import { DB } from './db.js';
 import { buildSeed, UNITS, UNIT, ROLES, AUDITORS } from './seed.js';
@@ -330,7 +331,7 @@ export function route_() {
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   view.innerHTML = APP.dataIlustratif ? `<div class="ribbon">${icon('info')} Data dosen, publikasi, waktu tunggu, dan kesesuaian bidang kerja lima prodi dikalibrasi dengan SK LAM Teknik, LKPS terverifikasi asesor, dan Kepegawaian 2026. Indikator unit dan proses masih contoh sampai diisi data resmi (RSB, PK BLU, Kokin, PDDikti).</div>` : '';
   if (ctx.role === 'tamu' && DB.user) view.insertAdjacentHTML('afterbegin', `<div class="ribbon">${icon('info')} Akun ${esc(DB.user.email || '')} ${ctx.sumber === 'kur-saja' ? 'terdaftar di KUREKAM, tetapi perannya (misalnya Dosen) tidak punya tugas di SIMANTAP' : 'belum terdaftar'}, sehingga hanya bisa melihat. SPM, Prodi, Kasubbag AK, dan Wakil Direktur I didaftarkan di KUREKAM (menu Data induk). Pimpinan, Auditor, dan Unit didaftarkan SPM di menu Pengguna & Peran. Hubungi SPM.</div>`);
-  if (DB.akunSimulasi) view.insertAdjacentHTML('afterbegin', `<div class="ribbon info">${icon('info')} <span><b>Akun simulasi pimpinan.</b> Data yang tampil hanya untuk mencoba aplikasi: sebagian dikalibrasi dari data prodi, sebagian contoh, dan bukan data kerja terkini. Peran dapat diganti di kanan atas. Perubahan tidak disimpan dan hilang saat halaman dimuat ulang.</span></div>`);
+  if (DB.akunSimulasi) view.insertAdjacentHTML('afterbegin', `<div class="ribbon info">${icon('info')} <span><b>Akun simulasi pimpinan, hanya lihat.</b> Data yang tampil hanya untuk mencoba aplikasi: sebagian dikalibrasi dari data prodi, sebagian contoh, dan bukan data kerja terkini. Peran dapat diganti di kanan atas. Tombol dan isian yang mengubah data dikunci, kecuali pada halaman Simulasi Skenario.</span></div>`);
   const holder = document.createElement('div'); view.appendChild(holder);
   try { r.v(holder); } catch (e) { console.error(e); holder.innerHTML = `<div class="card empty">Terjadi kesalahan saat memuat halaman: ${esc(e.message)}</div>`; }
   tilt(view);
@@ -417,6 +418,7 @@ async function pindahkanLulusanKeKarier() {
 async function boot() {
   if (DB.lanjutSimulasi()) document.body.classList.add('simulasi'); else await DB.init(); // mode demo ditutup 24 Nov 2026: akses hanya lewat akun
   if (!DB.akunSimulasi && DB.needLogin) await loginForm();
+  if (DB.akunSimulasi) lihatSaja();
   let d = await DB.loadAll();
   const st = settingsApp(d.settings);
   if (!d.indikator.length || !st || (st.seedVersi || 0) < 6) {
